@@ -1,0 +1,6 @@
+*.so
+*.o
+/out/
+__pycache__/
+/build*/
+*.pkl
