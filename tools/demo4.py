@@ -1,4 +1,4 @@
-"""ROOFTOP before and after the city was built behind ROOM's upper half: single notes, then a bound line; demo4.py OLD_REPO"""
+"""the old ROOFTOP and NEON RAIN, for which the city was built behind ROOM's upper half: single notes, then a bound line; demo4.py OLD_REPO"""
 import subprocess, sys; from sax import *
 W = '/home/claude/work/e'; H = os.path.dirname(os.path.abspath(__file__))
 OLD = (.36, .72, .30, .78, .66, .46, .56, .56); NEW = (.52, .50, .56, .14, .52, .60, .70, .90)

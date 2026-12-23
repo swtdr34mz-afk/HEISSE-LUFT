@@ -21,8 +21,9 @@ inline const std::vector<Preset> &presets()
     static const std::vector<Preset> p {
         { "INIT", {} },
         { "LAST TRAIN", { { BOTTOM, .62f }, { MOUTH, .42f }, { AIR, .80f }, { GROWL, .08f }, { PUMPE, .36f }, { SCOOP, .52f }, { VIB, .62f }, { ROOM, .52f } } },      /* a ballad, half breath */
-        { "ROOFTOP", { { BOTTOM, .52f }, { MOUTH, .50f }, { AIR, .56f }, { GROWL, .14f }, { PUMPE, .52f }, { SCOOP, .60f }, { VIB, .70f }, { ROOM, .90f } } },          /* slow and singing, the whole city as the room */
-        { "BASEMENT", { { BOTTOM, .92f }, { MOUTH, .34f }, { AIR, .44f }, { GROWL, .22f }, { PUMPE, .47f }, { SCOOP, .12f }, { VIB, .20f }, { ROOM, .26f } } } };      /* low lines */
+        { "ROOFTOP", { { BOTTOM, .36f }, { MOUTH, .72f }, { AIR, .30f }, { GROWL, .78f }, { PUMPE, .66f }, { SCOOP, .46f }, { VIB, .56f }, { ROOM, .50f } } },          /* the lungs out */
+        { "BASEMENT", { { BOTTOM, .92f }, { MOUTH, .34f }, { AIR, .44f }, { GROWL, .22f }, { PUMPE, .47f }, { SCOOP, .12f }, { VIB, .20f }, { ROOM, .26f } } },        /* low lines */
+        { "NEON RAIN", { { BOTTOM, .52f }, { MOUTH, .50f }, { AIR, .56f }, { GROWL, .14f }, { PUMPE, .52f }, { SCOOP, .60f }, { VIB, .70f }, { ROOM, .90f } } } };        /* slow and singing, the whole city as the room */
     return p;
 }
 /* the recorded notes, unpacked once for all instances */

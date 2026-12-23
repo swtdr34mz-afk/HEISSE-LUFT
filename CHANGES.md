@@ -7,4 +7,5 @@
 - A fat bottom under the low notes, a mouth that moves, air, and a dark empty room
 - The keys on the picture follow a real tenor's fingering and glow with the breath
 - INIT and three SIGNATURE sounds to learn from: LAST TRAIN, ROOFTOP, BASEMENT
+- And NEON RAIN: a slow, singing solo with the whole city as its room
 - ROOM goes from dry to an empty room, and past the middle to a whole city at night: a long, dark hall behind him

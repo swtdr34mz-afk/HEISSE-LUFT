@@ -9,12 +9,12 @@
 - Real recordings (VCSL tenor saxophone, CC0), the playing is computed. Never send the original recordings.
 - Look approved: close-up in satin silver and gold, framed deck of bowed metal, engine turned ring round PUMPE. Rejected: neon sign,
   rainy night, whole instrument, vines, waves all over the deck.
-- ROOM: dry, the room (middle), a city (top; `City` in room.h). ROOFTOP is the slow, singing film-noir sound; public texts name no film.
+- ROOM: dry, the room (middle), a city (top; `City` in room.h). NEON RAIN (the fourth sound, wanted) is the slow, singing film-noir one; public texts name no film.
 - Examples: ONE file at a time, single and bound notes, say what is before and after.
 
 ## Code
 - `dsp/player.h` (the player), `dsp/room.h` (room by convolution, echo, guard), `dsp/notes.inc` + `res/notes/*.flac` made by `tools/bake.py`.
-- `tools/sax.py`: the offline original. `tools/demo3.py`, `demo4.py` (ROOFTOP), `cmp.py [-t]`: engine against it, tuning at three rates.
+- `tools/sax.py`: the offline original. `tools/demo3.py`, `demo4.py` (NEON RAIN), `cmp.py [-t]`: engine against it, tuning at three rates.
 - `src/`: processor, editor (knob bodies lie in panel.jpg, code turns only line and scratches; lights come out of lit.jpg; keys are mixed
   from three pictures, `Works::fingers` is the fingering). MPE is switched in the display's menu.
 - Test: `cmake -B build-tools -G Ninja -DCMAKE_BUILD_TYPE=Release -DHL_TOOLS=ON -DHL_FORMATS=VST3`, target `hl_test [picture dir]`.
