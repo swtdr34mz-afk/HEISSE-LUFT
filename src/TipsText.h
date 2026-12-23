@@ -10,7 +10,7 @@ static const swtd::TipText kTips[] = {
     { "GROWL", u8"The throat sings along. Comes in when you blow hard; the further up, the earlier." },
     { "SCOOP", u8"New phrases start from below and slide up into the note. Bound notes do not." },
     { "VIBRATO", u8"The jaw. It comes late, on held notes only. The mod wheel adds more." },
-    { "ROOM", u8"A dark, empty room at night. All the way down: dry." },
+    { "ROOM", u8"A dark, empty room at night. Down: dry. Past the middle: the whole city, long and wide." },
     { "VOLUME", u8"The level at the end. Not part of a sound." },
     { "THE DISPLAY", u8"The sound that is loaded. Click: all sounds, your own ones, MPE on or off." },
     { "SAVE", u8"Keeps the sound under a name of yours. Updates leave it alone." },

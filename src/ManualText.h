@@ -16,7 +16,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "GROWL", "The throat sings along when you blow hard." },
     { 'R', "SCOOP", "Phrases start from below." },
     { 'R', "VIBRATO", "The jaw, late and on held notes." },
-    { 'R', "ROOM", "From dry to an empty room at night." },
+    { 'R', "ROOM", "From dry to an empty room, then to a whole city at night." },
     { 'R', "VOLUME", "The level at the end." },
     { 'H', "Playing it", "" },
     { 'R', "Range", "Best from G sharp 2 up to E 6 on the keyboard (C3 = middle C: G sharp 1 to E 5). Beyond that it stretches." },
