@@ -47,7 +47,7 @@ endif()
 
 juce_add_plugin(HeisseLuft
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.png"
-    PRODUCT_NAME "HEISSE-LUFT"
+    PRODUCT_NAME "HEISSE LUFT"
     COMPANY_NAME "swtdr34mz"
     BUNDLE_ID "com.swtdr34mz.heisseluft"
     PLUGIN_MANUFACTURER_CODE Swtd
