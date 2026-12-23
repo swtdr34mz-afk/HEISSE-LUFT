@@ -1,3 +1,9 @@
 # Changes
 
 ## Unreleased
+- [major] The first version of HEISSE LUFT: a tenor saxophone, solo, dark and smoky
+- One breath for a whole phrase: bound notes run into each other, new phrases are scooped from below, the vibrato comes late
+- PUMPE is the breath: from half breath to growl, also by aftertouch, breath controller (CC2) and MPE
+- A fat bottom under the low notes, a mouth that moves, air, and a dark empty room
+- The keys on the picture follow a real tenor's fingering and glow with the breath
+- INIT and three SIGNATURE sounds to learn from: LAST TRAIN, ROOFTOP, BASEMENT

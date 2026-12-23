@@ -1,7 +1,8 @@
 """The saxophone, close (14 x 5.76 units): satin silver, polished gold. python3 sax.py OUT PERCENT SAMPLES [x y w h of a part, in 1400 x 576]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C; from common import *
-out, pct, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); s = C.reset(4); W, H = 14., 5.76
+out, pct, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); DOWN = float(os.environ.get('DOWN', 0));      # DOWN: 0 all keys up, 1 all pressed
+s = C.reset(4); W, H = 14., 5.76
 def satin(name, col, rough, an):
     """metal rubbed round the tube with fine wool"""
     m = mat(name, col, rough, 1, .05, 70, .05, stretch=(26, 1, 1), aniso=an); return m
@@ -72,7 +73,7 @@ def rail(x0, x1, a, h, r, stops, m=gold, gaps=(), Q=None, pm=nick):
 def collar(f, x, r, w=.05, m=gold): p, q = f(x - w), f(x + w); put(lathe([(r * 1.0, 0), (r * 1.22, .010), (r * 1.26, w), (r * 1.22, 2 * w - .010), (r * 1.0, 2 * w)], m, 48), p, (q - p).normalized(), 'collar')
 def cup(x, a, r, f=None, rx=None, lift=.10, Q=None, m=gold, side=-1, hr=.10):
     """tone hole, pad, cup, and its arm from the rod: over the rim to the middle"""
-    b, d, R = at(x, a, 0, Q); h0 = R - math.sqrt(R * R - (r * .84) ** 2); base = b - d * h0; top = b + d * (.10 + lift)
+    b, d, R = at(x, a, 0, Q); lift = .05 + .20 * (1 - DOWN); h0 = R - math.sqrt(R * R - (r * .84) ** 2); base = b - d * h0; top = b + d * (.10 + lift)
     put(lathe([(r * .86, -.05), (r * .86, h0 + .085), (r * .84, h0 + .10), (r * .80, h0 + .10), (r * .79, h0 + .06), (r * .79, -.02)], silver, 128), base, d, 'chim'); put(lathe([(r * .79, h0 + .0), (.002, h0)], hole, 48), base, d, 'h')
     put(lathe([(r * .90, -.050), (r * .95, -.030), (r * .95, .01), (.002, .01)], pad, 128), top, d, 'pad')
     put(lathe([(r * .955, -.012), (r * .985, -.012), (r * 1.0, .004), (r * 1.0, .085), (r * .985, .108), (r * .95, .122), (r * .80, .136), (r * .50, .150), (r * .24, .156), (.002, .158)], m, 200), top, d, 'cup'); c = top + d * .155
@@ -83,7 +84,7 @@ def cup(x, a, r, f=None, rx=None, lift=.10, Q=None, m=gold, side=-1, hr=.10):
     return c, d
 def touch(x, a, h, r, f, rx, m=gold):
     """what the finger rests on: mother of pearl in a gold bowl"""
-    b, d, R = at(x, a, h); d = (d + Vector((0, -.15, .55))).normalized(); put(lathe([(r * .30, -.16), (r * .62, -.13), (r * .98, -.05), (r * 1.13, .01), (r * 1.15, .045), (r * 1.10, .066), (r * 1.02, .060), (r * 1.0, .035)], m, 96), b, d, 'bowl'); put(lathe([(r * 1.0, .02), (r * .985, .052), (r * .85, .066), (r * .5, .080), (.002, .086)], pearl, 96), b, d, 'pearl')
+    b, d, R = at(x, a, h); d = (d + Vector((0, -.15, .55))).normalized(); b = b - d * .10 * DOWN - Vector((0, .035, 0)) * DOWN; put(lathe([(r * .30, -.16), (r * .62, -.13), (r * .98, -.05), (r * 1.13, .01), (r * 1.15, .045), (r * 1.10, .066), (r * 1.02, .060), (r * 1.0, .035)], m, 96), b, d, 'bowl'); put(lathe([(r * 1.0, .02), (r * .985, .052), (r * .85, .066), (r * .5, .080), (.002, .086)], pearl, 96), b, d, 'pearl')
     p = f(rx); collar(f, rx, .078, .07, m); w = p - b; w = (w - d * w.dot(d)).normalized(); q = b + w * r * .95 - d * .06; strap([(p, .066, .06), (p * .5 + q * .5 + d * .06, .060, .05), (q, .085, .045)], m, d)
 # ---- the works
 q = at(.12, 90, 0, bell); p_, t_, n_, u_ = frame(bell, len(bell) - 1); wire([(*(p_ + bell[-1][3] * (math.cos(a) * n_ + math.sin(a) * u_)),) for a in [2 * math.pi * i / 60 for i in range(60)]], .06, gold, True)
@@ -111,7 +112,7 @@ def scroll(x, a, k, turn, L, w=1., n=30):
 for x, a, k, h, L in ((2.72, 118, 1, 2.6, 1.2), (2.72, 118, -1, 3.6, 1.1), (2.45, 126, 1, 1.4, 1.), (2.35, 112, -1, 4.6, 1.), (2.15, 122, -1, 2.9, 1.1), (2.1, 116, 1, 3.4, 1.), (2.9, 112, 1, .6, .8), (2.9, 124, -1, -.6, .8), (1.85, 124, 1, 2.2, .8), (1.85, 114, -1, 4.0, .8), (2.55, 108, 1, 2.0, .7), (2.6, 130, -1, 4.2, .7)): scroll(x - .55, a + 6, k, h, L)
 # the palm keys: three leaves of gold that rise off the tube
 for x in (-6.35, -4.75, -3.15):
-    a, d, R = at(x, 12, .02); y0 = a.y; strap([(Vector((x - .30, y0 - .30, .95)), .055, .05), (Vector((x, y0 + .06, .80)), .075, .055), (Vector((x + .42, y0 + .42, .72)), .085, .055), (Vector((x + .92, y0 + .72, .74)), .20, .060), (Vector((x + 1.30, y0 + .82, .72)), .235, .055), (Vector((x + 1.52, y0 + .83, .66)), .17, .040), (Vector((x + 1.64, y0 + .82, .60)), .05, .015)], gold, Vector((0, -.25, 1)).normalized()); post(x, 16, .30, .075)
+    a, d, R = at(x, 12, .02); y0 = a.y; q_ = lambda k: Vector((0, -.17, -.12)) * DOWN * k; strap([(Vector((x - .30, y0 - .30, .95)), .055, .05), (Vector((x, y0 + .06, .80)), .075, .055), (Vector((x + .42, y0 + .42, .72)) + q_(0.35), .085, .055), (Vector((x + .92, y0 + .72, .74)) + q_(0.8), .20, .060), (Vector((x + 1.30, y0 + .82, .72)) + q_(1.0), .235, .055), (Vector((x + 1.52, y0 + .83, .66)) + q_(1.1), .17, .040), (Vector((x + 1.64, y0 + .82, .60)) + q_(1.15), .05, .015)], gold, Vector((0, -.25, 1)).normalized()); post(x, 16, .30, .075)
 # little screws and the rib that carries the posts
 for a in (128,): 
     for x0, x1 in ((-7.6, -.55), (-.35, 7.6)):

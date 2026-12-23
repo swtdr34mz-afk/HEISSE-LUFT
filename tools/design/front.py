@@ -1,5 +1,5 @@
 """The front (1 unit = 100 panel units; 15 x 10.24): black lacquer, satin silver and gold, in the line of FLUEGELSCHLAG and NACHTEULE.
-   python3 front.py OUT PERCENT SAMPLES panel|look [x y w h of a part]"""
+   python3 front.py OUT PERCENT SAMPLES panel|look|lit [x y w h of a part]; panel: the knobs without their lines, the lights off; lit: the same, the lights on"""
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import common as C; from common import *
 out=sys.argv[1]; pct=int(sys.argv[2]); spp=int(sys.argv[3]); what=sys.argv[4]; D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','')
@@ -45,14 +45,16 @@ def knob(x,y,v,k=.40):
     kn=lambda t,h:(.013*max(0,math.cos(2*math.pi*t*56))**1.2 if .06<h<.30 else 0)
     link(lathe([(k*1.13,0),(k*1.14,.022),(k*1.10,.040),(k*1.05,.040),(k*1.04,.020)],gld,192),'g',None,par=e)
     link(lathe([(k*1.0,0),(k*1.0,.05),(k*.985,.07),(k*.955,.32),(k*.94,.345),(k*.90,.36)],silk,448,flute=kn),'b',None,par=e); link(lathe([(k*.905,.356),(k*.895,.370),(k*.875,.376),(k*.85,.377),(.002,.378)],silt,192),'t',None,par=e)
-    box(0,k*.56,.379,.040,k*.56,.006,gap,.0,par=e); e.rotation_euler[2]=math.radians(135-270*v); return e
+    if what=='look': box(0,k*.56,.379,.040,k*.56,.006,gap,.0,par=e)
+    e.rotation_euler[2]=math.radians(135-270*v); return e
 def pump(x,y,v,k):
     """the big one: a key of the saxophone, gold on silver, with its mother of pearl"""
     q=U(x,y); e=bpy.data.objects.new('p',None); C.sc.collection.objects.link(e); e.location=(*q,0)
     kn=lambda t,h:(.013*max(0,math.cos(2*math.pi*t*110))**1.2 if .06<h<.36 else 0)
     link(lathe([(k*1.0,0),(k*1.0,.05),(k*.99,.07),(k*.975,.38),(k*.965,.41),(k*.94,.43),(k*.90,.435)],silk,880,flute=kn),'b',None,par=e); link(lathe([(k*.905,.430),(k*.80,.432),(k*.775,.425)],silt,256),'s',None,par=e)
     link(lathe([(k*.775,.41),(k*.775,.47),(k*.762,.498),(k*.73,.512),(k*.60,.528),(k*.40,.545),(k*.27,.552)],gldt,256),'c',None,par=e); link(lathe([(k*.28,.54),(k*.28,.585),(k*.262,.600),(k*.240,.594),(k*.236,.575)],gld,128),'c',None,par=e); link(lathe([(k*.236,.57),(k*.225,.594),(k*.14,.606),(.002,.610)],pearlm,96),'pl',None,par=e)
-    box(0,k*.855,.436,.040,k*.125,.014,gap,.005,par=e); e.rotation_euler[2]=math.radians(135-270*v); return e
+    if what=='look': box(0,k*.855,.436,.040,k*.125,.014,gap,.005,par=e)
+    e.rotation_euler[2]=math.radians(135-270*v); return e
 YK=844; LEFT=[('BOTTOM',126),('MOUTH',256),('AIR',386),('GROWL',516)]; RIGHT=[('SCOOP',984),('VIBRATO',1114),('ROOM',1244),('VOLUME',1374)]; PX,PY,PR=750,828,.63
 Z0=.312; ZS=lambda y: Z0+.20*(1-((y-845)/139)**2)      # the deck is bowed like the tube of the instrument
 def ticks(x,y,r,n,l=.05):
@@ -107,7 +109,7 @@ def words():
     me=bpy.data.meshes.new('turned'); bm.to_mesh(me); bm.free(); link(me,'turned',silk,(*q,0))
     link(lathe([(.822,.03),(.822,.066),(.812,.078),(.796,.078),(.788,.064),(.786,.040)],gld,256),'seat2',None,(*q,0)); link(lathe([(.790,.060),(.786,.066),(.002,.066)],well,160),'w',None,(*q,0))
     for k in range(41):      # the breath: forty small lights round the big key
-        a=math.radians(225-270*k/40); o_=link(lathe([(.0175,.0),(.0175,.016),(.011,.025),(.002,.027)],glowm if k<=26 else nickd,20),'led',None,(q[0]+.710*math.cos(a),q[1]+.710*math.sin(a),.064)); o_['flat']=1
+        a=math.radians(225-270*k/40); o_=link(lathe([(.0175,.0),(.0175,.016),(.011,.025),(.002,.027)],glowm if what=='lit' or (what=='look' and k<=26) else nickd,20),'led',None,(q[0]+.710*math.cos(a),q[1]+.710*math.sin(a),.064)); o_['flat']=1
     text('PUMPE',PX,957,.006,.205,'Barlow-Bold',ink,sp=1.30)
 def lights():
     world((.050,.050,.052),.5)
@@ -128,7 +130,7 @@ C.sc.view_settings.exposure=.40
 def camera(x,y,w,h,ppu):
     c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=max(w,h); o=bpy.data.objects.new('c',c); C.sc.collection.objects.link(o); C.sc.camera=o; o.location=(x,y,20); r=C.sc.render; r.resolution_x=round(w*ppu); r.resolution_y=round(h*ppu); r.resolution_percentage=pct
 panel(); lift(words); camera(0,0,W,H,100)
-if what=='look':
+if True:
     random.seed(3)
     for (n,x),v in zip(LEFT+RIGHT,(.62,.45,.40,.55,.38,.52,.42,.70)): e=knob(x,YK,v); e.location.z=ZS(YK)-.005
     e=pump(PX,PY,.65,PR); e.location.z=ZS(PY)+.06

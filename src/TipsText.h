@@ -1,0 +1,18 @@
+/* the tooltips' words. Once the manual is on the homepage they are made from it (tools/manuals), then edit them there. */
+#pragma once
+#include "SwtdHelp.h"
+
+static const swtd::TipText kTips[] = {
+    { "PUMPE", u8"How hard he blows. Left: half breath, dark and airy. Right: bright, with bite, up to the growl. Pressure on the key, a breath controller or an MPE keyboard blow on top of it. The lights show the breath." },
+    { "BOTTOM", u8"The weight of the low notes: a stronger ground tone and a still one an octave below. Fades out towards the top." },
+    { "MOUTH", u8"How far the mouth moves with every note. More: the notes speak." },
+    { "AIR", u8"The breath you hear beside the tone." },
+    { "GROWL", u8"The throat sings along. Comes in when you blow hard; the further up, the earlier." },
+    { "SCOOP", u8"New phrases start from below and slide up into the note. Bound notes do not." },
+    { "VIBRATO", u8"The jaw. It comes late, on held notes only. The mod wheel adds more." },
+    { "ROOM", u8"A dark, empty room at night. All the way down: dry." },
+    { "VOLUME", u8"The level at the end. Not part of a sound." },
+    { "THE DISPLAY", u8"The sound that is loaded. Click: all sounds, your own ones, MPE on or off." },
+    { "SAVE", u8"Keeps the sound under a name of yours. Updates leave it alone." },
+    { "THE WORKS", u8"The keys follow your notes, close to a real tenor's fingering. Keys that are down glow with the breath." },
+};
