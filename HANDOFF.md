@@ -24,11 +24,13 @@ Branch `test/first-sound`, no PR yet; `main` holds only the workflows.
 - Measured round 2: 75-200 Hz of the low notes from -7..-24 dB to -1..-7 dB, low keys even within about 2 dB, within 3 cents, no clicks.
 - Little above 5 kHz on purpose: nothing shrill.
 
-## Panel (draft, `docs/look.jpg`, verdict open)
+## Panel (draft 2, `docs/look.jpg`, verdict open)
+- The window (close-up) is APPROVED: keep it. The deck was too plain and ran into nothing; now: the window's frame around it, satin
+  metal bowed like the tube, two gold cuts, slotted screws, an engine turned ring round PUMPE. Tried and dropped: vines, waves all over, clouds.
 - Rejected: the whole instrument with a neon sign and a rainy night ("has to be more serious"). Wanted: like FLUEGELSCHLAG and
   NACHTEULE, a close-up of the works is enough, satin silver with polished gold.
-- `tools/design/sax.py` (window, 14 x 5.76 units), `front.py` (panel|look, 1500 x 990), `look.py` puts them together.
-  `sax.py OUT 200 40` and `front.py OUT 200 28 look`, a few minutes on two cores. `pip install bpy pillow`.
+- `tools/design/sax.py` (window, 14 x 5.76 units), `front.py` (panel|look, 1500 x 1024), `look.py` puts them together.
+  `engrave.py OUT` first (surface of the deck), then `sax.py OUT 200 40` and `front.py OUT 200 40 look` (6 minutes on two cores). `pip install bpy pillow`.
 - Knobs: BOTTOM MOUTH AIR GROWL | PUMPE | SCOOP VIBRATO ROOM VOLUME. The 41 lights round PUMPE show the breath.
 - Idea for the plugin: the eight cups, touches and palm keys close with the fingering (render them open and closed, mix per key).
 
