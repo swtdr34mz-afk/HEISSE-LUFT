@@ -10,6 +10,7 @@ Branch `test/first-sound`, no PR yet; `main` holds only the workflows.
 
 ## Verdicts
 - Round 1 (example 1): "sounds nice". Wanted: low notes as fat as HEILANDZACK's, and the engine far more intense ("ten times").
+- Round 2 (example 2): approved ("ok good"), go on to the panel.
 
 ## State
 - `tools/sax.py`: the player, offline (Python). `sax_round1.py`: the first version, for before/after (`demo2.py`). No plugin yet.
@@ -23,5 +24,13 @@ Branch `test/first-sound`, no PR yet; `main` holds only the workflows.
 - Measured round 2: 75-200 Hz of the low notes from -7..-24 dB to -1..-7 dB, low keys even within about 2 dB, within 3 cents, no clicks.
 - Little above 5 kHz on purpose: nothing shrill.
 
+## Panel (draft, `docs/look.jpg`, verdict open)
+- Rejected: the whole instrument with a neon sign and a rainy night ("has to be more serious"). Wanted: like FLUEGELSCHLAG and
+  NACHTEULE, a close-up of the works is enough, satin silver with polished gold.
+- `tools/design/sax.py` (window, 14 x 5.76 units), `front.py` (panel|look, 1500 x 990), `look.py` puts them together.
+  `sax.py OUT 200 40` and `front.py OUT 200 28 look`, a few minutes on two cores. `pip install bpy pillow`.
+- Knobs: BOTTOM MOUTH AIR GROWL | PUMPE | SCOOP VIBRATO ROOM VOLUME. The 41 lights round PUMPE show the breath.
+- Idea for the plugin: the eight cups, touches and palm keys close with the fingering (render them open and closed, mix per key).
+
 ## Next
-1. Verdict on example 2. 2. Port the player to C++. 3. Plugin shell from PUSTEKUCHEN, then the panel.
+1. Verdict on the look. 2. Port the player to C++. 3. Plugin shell from PUSTEKUCHEN, moving keys, Windows test version (`test`, `hold`).
