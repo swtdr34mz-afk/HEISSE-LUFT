@@ -64,7 +64,7 @@ public:
         const float wet = now < .5f ? now * 2 : 1 + (now - .5f) * .8f, near_ = std::min(1.f, .25f + now * 1.5f), g = .27f * 1.6f * wet;
         /* the city: only asked in the upper half; it steps back a little while he plays and comes up when he stops */
         const float u = now > .5f ? (now - .5f) * 2 : 0; float cl = 0, cr = 0; if (u > 0) { loud += (std::fabs(x) - loud) * (std::fabs(x) > loud ? .0008f : .00004f) * 48000 / sr; if (far <= 0) city.clear(); far = 1; city.run(x, cl, cr); const float k = CITY * u * (2 - u) / (1 + 5 * loud); cl *= k; cr *= k; } else far = 0;
-        l = x + near_ * (.20f * tap(7.3f) - .15f * tap(13.1f) + .12f * tap(22.7f) + .09f * tap(37.9f)) + g * hl_ + .10f * wet * e1.run(tap(310)) + cl; r = x + near_ * (-.19f * tap(9.1f) + .16f * tap(15.7f) + .10f * tap(26.3f) - .08f * tap(41.3f)) + g * hr_ + .10f * wet * e2.run(tap(370)) + cr; if (++p == (int)line.size()) p = 0; }
+        l = x + near_ * (.20f * tap(7.3f) - .15f * tap(13.1f) + .12f * tap(22.7f) + .09f * tap(37.9f)) + g * hl_ + .10f * wet * e1.run(tap(310)) + cl; r = x + near_ * (-.19f * tap(9.1f) + .16f * tap(15.7f) + .10f * tap(26.3f) - .08f * tap(41.3f)) + g * hr_ + .10f * wet * e2.run(tap(370)) + cr; const float m = 1 - .24f * u; l *= m; r *= m; if (++p == (int)line.size()) p = 0; }
 private:
     float sr = 48000, z1 = 0, z2 = 0, pole = .5f, now = .5f; Hall hall; City city; static constexpr float CITY = .62f; float far = 0, loud = 0; std::vector<float> line; Biquad e1, e2; int p = 0, left = 0;
 };

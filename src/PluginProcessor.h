@@ -21,7 +21,7 @@ inline const std::vector<Preset> &presets()
     static const std::vector<Preset> p {
         { "INIT", {} },
         { "LAST TRAIN", { { BOTTOM, .62f }, { MOUTH, .42f }, { AIR, .80f }, { GROWL, .08f }, { PUMPE, .36f }, { SCOOP, .52f }, { VIB, .62f }, { ROOM, .52f } } },      /* a ballad, half breath */
-        { "ROOFTOP", { { BOTTOM, .52f }, { MOUTH, .50f }, { AIR, .56f }, { GROWL, .14f }, { PUMPE, .52f }, { SCOOP, .60f }, { VIB, .70f }, { ROOM, .90f }, { VOL, -2.5f } } },          /* slow and singing, the whole city as the room */
+        { "ROOFTOP", { { BOTTOM, .52f }, { MOUTH, .50f }, { AIR, .56f }, { GROWL, .14f }, { PUMPE, .52f }, { SCOOP, .60f }, { VIB, .70f }, { ROOM, .90f } } },          /* slow and singing, the whole city as the room */
         { "BASEMENT", { { BOTTOM, .92f }, { MOUTH, .34f }, { AIR, .44f }, { GROWL, .22f }, { PUMPE, .47f }, { SCOOP, .12f }, { VIB, .20f }, { ROOM, .26f } } } };      /* low lines */
     return p;
 }
