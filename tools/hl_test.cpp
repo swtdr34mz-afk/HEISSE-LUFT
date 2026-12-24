@@ -1,4 +1,5 @@
 /* the plugin without a DAW: start values, tuning, bound notes, MPE, pressure, breath controller, wild playing, silence, the state; the panel as pictures.  hl_test [picture dir] */
+#include <fstream>
 #include "../src/PluginEditor.h"
 #include "../src/UserPresets.h"
 #include "../src/TipsText.h"
@@ -16,7 +17,13 @@ int main(int argc, char **argv)
     auto level = [&](size_t from = 0) { double s = 0; for (size_t i = from; i < rec.size(); i++) s += rec[i] * rec[i]; return 10 * std::log10(s / (double)(rec.size() - from) + 1e-12); };
     /* how far the end of what was played is from a note: the strongest of its first three overtones, weighed over a grid */
     auto cents = [&](int note) { const size_t n = (size_t)(sr * .7); const float *x = rec.data() + rec.size() - n; double best = -1, at = 0; for (double c = -60; c <= 60; c += 1) { double e = 0; for (int h = 1; h <= 3; h++) { const double w = 6.283185307 * h * 440 * std::pow(2, (note - 69 + c / 100) / 12) / sr; double a = 0, b = 0; for (size_t i = 0; i < n; i += 2) { const double q = .5 - .5 * std::cos(6.283185307 * (double)i / (double)n); a += q * x[i] * std::cos(w * (double)i); b += q * x[i] * std::sin(w * (double)i); } e += a * a + b * b; } if (e > best) { best = e; at = c; } } return at; };
-    auto calm = [&] { p.setCurrentProgram(0); set(VIB, 0); set(ROOM, 0); set(SCOOP, 0); run(.4, {}); };
+    if (auto *f = getenv("HL_DEMO")) {      /* HL_DEMO=file: INIT without and with SAG and TAPE, single and bound notes, raw stereo floats */
+        std::ofstream o(f, std::ios::binary); for (int part = 0; part < 2; part++) {
+            p.setPlayConfigDetails(0, 2, 48000, 256); p.prepareToPlay(48000, 256); p.setCurrentProgram(0); set(SAG, part ? 2 : 0); set(TAPE, part ? 1 : 0);
+            struct N { double t, d; int k; float v; }; const N n[] = { { .5, 1.0, 50, .55f }, { 1.9, 1.0, 50, .55f }, { 3.3, 1.3, 57, .65f }, { 5.1, .45, 57, .5f }, { 5.55, .45, 60, .58f }, { 6.0, 1.6, 62, .72f }, { 7.6, .3, 60, .55f }, { 7.9, .3, 57, .5f }, { 8.2, .8, 53, .5f }, { 9.0, .4, 55, .52f }, { 9.4, 2.2, 50, .5f }, { 12.2, 1.8, 44, .55f } };
+            juce::AudioBuffer<float> b(2, 64); for (long at = 0; at < 48000L * 16; at += 64) { juce::MidiBuffer m; for (auto &q : n) { const long x = (long)(q.t * 48000), y = (long)((q.t + q.d + .02) * 48000); if (x >= at && x < at + 64) m.addEvent(on(q.k, q.v), (int)(x - at)); if (y >= at && y < at + 64) m.addEvent(off(q.k), (int)(y - at)); } p.processBlock(b, m); for (int i = 0; i < 64; i++) { const float z[2] = { b.getSample(0, i), b.getSample(1, i) }; o.write((const char *)z, 8); } } }
+        return 0; }
+    auto calm = [&] { p.setCurrentProgram(0); set(VIB, 0); set(ROOM, 0); set(SCOOP, 0); set(SAG, 0); set(TAPE, 0); run(.4, {}); };
     for (double rate : { 44100.0, 48000.0, 96000.0 }) { sr = rate; p.setPlayConfigDetails(0, 2, rate, 256); p.prepareToPlay(rate, 256); calm();
         for (int n : { 44, 50, 57, 63, 72, 81, 88 }) { const float k = run(1.8, one({ on(n, .7f) })); const double c = cents(n); run(4.5, one({ off(n) })); const float q = run(.2, {}); ok(k > .1f && k < .95f && std::abs(c) <= 6 && q < 1e-5f, "note " + juce::String(n) + " at " + juce::String(rate, 0) + ": peak " + juce::String(k, 2) + ", " + juce::String(c, 0) + " cents, after it " + juce::String(q, 7)); } }
     sr = 48000; p.setPlayConfigDetails(0, 2, sr, 256); p.prepareToPlay(sr, 256);
@@ -26,6 +33,13 @@ int main(int argc, char **argv)
         auto tail = [&](float room) { calm(); set(ROOM, room); run(.5, {}); run(1.5, one({ on(57, .7f) })); run(1.5, one({ off(57) })); run(.5, {}); return level(); };
         const double mid = tail(.5f), top = tail(1.f); ok(top > mid + 12 && top < -20, "ROOM: the top rings on (" + juce::String(mid, 1) + ", " + juce::String(top, 1) + " dB)"); run(11, {}); ok(run(.2, {}) < 1e-5f, "and ends in silence");
         calm(); set(ROOM, 1); run(1, one({ on(50, .7f) })); run(.2, one({ off(50) })); float jump = 0; for (int i = 0; i < 40; i++) { set(ROOM, i % 8 < 4 ? .3f : 1.f); run(.05, {}); for (size_t j = 1; j < rec.size(); j++) jump = juce::jmax(jump, std::abs(rec[j] - rec[j - 1])); } ok(jump < .02f, "ROOM swept while it rings: no click (" + juce::String(jump, 4) + ")"); calm(); run(12, {}); }
+    {   /* the pedal's end, CC11, SAG, TAPE */
+        calm(); run(.3, one({ juce::MidiMessage::controllerEvent(1, 64, 127), on(69, .7f) })); run(.2, one({ off(69) })); run(.6, one({ on(50, .7f) })); run(.1, one({ off(50) })); run(.03, one({ juce::MidiMessage::controllerEvent(1, 64, 0) })); ok(p.fingered() != 69, "the pedal comes up: he does not step back to the first note"); run(1, {});
+        run(1, one({ on(57, .8f) })); run(.6, one({ juce::MidiMessage::controllerEvent(1, 11, 0) })); run(.3, {}); ok(level() < -80, "CC11 fades to nothing (" + juce::String(level(), 0) + " dB)"); run(1, one({ off(57), juce::MidiMessage::controllerEvent(1, 121, 0) }));
+        auto starts = [&](float sag) { calm(); set(SAG, sag); double lo = 1e9, hi = 0; for (int i = 0; i < 12; i++) { run(.5, one({ on(57, .7f) })); float top = 0; for (float x : rec) top = juce::jmax(top, std::abs(x)); size_t j = 0; while (j < rec.size() && std::abs(rec[j]) < top * .25f) j++; lo = juce::jmin(lo, (double)j / sr * 1000); hi = juce::jmax(hi, (double)j / sr * 1000); run(1, one({ off(57) })); } return std::pair<double, double>(lo, hi); };
+        for (int k = 0; k < 4; k++) { const auto q = starts((float)k); ok(k == 0 ? q.second < 45 : k < 3 ? q.second < 130 && q.second - q.first > 8 : q.second < 220, "SAG " + juce::String(k) + ": the tone stands after " + juce::String(q.first, 0) + " .. " + juce::String(q.second, 0) + " ms"); }
+        calm(); set(SAG, 3); for (int i = 0; i < 60; i++) { run(.03, one({ on(50 + i % 17, .6f) })); run(.02, one({ off(50 + i % 17) })); } run(6, {}); ok(run(.2, {}) == 0 && p.fingered() < 0, "SAG, fast runs: no note stays");
+        double was = 0; for (int k = 0; k < 4; k++) { calm(); set(TAPE, (float)k); run(.3, {}); run(1.5, one({ on(57, .8f) })); const double l = level((size_t)(sr * .5)); if (k == 0) was = l; ok(std::abs(l - was) < 1.6 && std::abs(cents(57)) <= 7, "TAPE " + juce::String(k) + ": " + juce::String(l - was, 1) + " dB, " + juce::String(cents(57), 0) + " cents"); run(1, one({ off(57) })); } calm(); run(5, {}); }
     { run(1.2, one({ on(57, .7f, 2) })); run(1.2, one({ juce::MidiMessage::pitchWheel(2, 8192 + 171) })); ok(std::abs(cents(58)) <= 8, "MPE bend, a semitone: " + juce::String(cents(58), 0)); run(1, one({ off(57, 2), juce::MidiMessage::pitchWheel(2, 8192) })); }
     { run(1.2, one({ juce::MidiMessage::pitchWheel(1, 16383), on(57, .7f) })); ok(std::abs(cents(59)) <= 8, "the wheel bends by two semitones"); run(1, one({ off(57), juce::MidiMessage::pitchWheel(1, 8192) })); }
     { run(1, one({ on(57, .3f) })); const double a = level((size_t)(sr * .5)); run(1.2, one({ juce::MidiMessage::channelPressureChange(1, 115) })); const double b = level((size_t)(sr * .5)); ok(b - a > 5, "pressure blows harder: " + juce::String(a, 1) + " -> " + juce::String(b, 1)); run(1, one({ off(57), juce::MidiMessage::channelPressureChange(1, 0) })); }
@@ -45,9 +59,10 @@ int main(int argc, char **argv)
     std::unique_ptr<juce::AudioProcessorEditor> e(p.createEditor()); auto &ed = dynamic_cast<HeisseLuftEditor &>(*e); auto &pa = ed.panel; ok(ed.welcomeCard() == nullptr, "and only once"); p.uiScale = 0; ok(e->getWidth() <= 1500, "the first window is not larger than 100 %");
     auto shot = [&](const juce::String &n) { auto im = e->createComponentSnapshot(e->getLocalBounds(), true, 1.0f); write(im, n); return im; };
     double spent = 0; int frames = 0; auto play = [&](juce::MidiBuffer m, double s) { juce::AudioBuffer<float> b(2, 800); for (int i = 0; i < s * 60; i++) { p.processBlock(b, m); m.clear(); const double t0 = juce::Time::getMillisecondCounterHiRes(); pa.tick(1.0f / 60); spent += juce::Time::getMillisecondCounterHiRes() - t0; frames++; } };
-    for (int i = 0; i < NPARAM; i++) if (i != MPE) { bool has = false; for (auto *c : pa.controls) has |= c->param == i; ok(has, juce::String("a control for ") + DEF[i].id); }
+    for (int i = 0; i < NPARAM; i++) if (i != MPE) { bool has = false; for (auto *c : pa.controls) has |= c->param == i; for (auto *c : pa.switches) has |= c->param == i; ok(has, juce::String("a control for ") + DEF[i].id); }
     for (auto *a : pa.controls) { const auto c = a->getBounds().getCentre(); const int r = (int)a->radius - 1; for (auto q : { juce::Point<int>(-r, 0), { r, 0 }, { 0, -r }, { 0, r } }) ok(pa.getComponentAt(c + q) == a, "edge of a knob"); bool has = false; for (auto &t : kTips) has |= juce::String(DEF[a->param].name) == t.key; ok(has, "its tooltip"); }
     { const double t0 = juce::Time::getMillisecondCounterHiRes(); e->setSize(1500, 1024); ed.sharp(); std::cout << "     pictures made in " << juce::Time::getMillisecondCounterHiRes() - t0 << " ms\n"; }
+    set(SAG, 2);
     play({}, 1); const auto rest = shot("panel"); spent = 0; frames = 0; play(one({ on(48, .9f) }), 1.6); shot("play"); std::cout << "     picture, playing: " << spent / frames << " ms a frame\n"; play(one({ off(48) }), .3); play(one({ on(75, .7f) }), 1); shot("high"); play(one({ off(75) }), 5);
     const auto end = shot("end"); { int d = 0; for (int y = 50; y < 960; y += 3) for (int x = 60; x < 1440; x += 3) d += std::abs(rest.getPixelAt(x, y).getBrightness() - end.getPixelAt(x, y).getBrightness()) > .02f; ok(d == 0, "the picture is back at rest (" + juce::String(d) + ")"); }
     { const auto sec = ed.zoom.getSections(); ok(sec.size() == 5, "five sections"); int found = 0;
@@ -56,6 +71,6 @@ int main(int argc, char **argv)
           t->mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), { 4.0f, 4.0f }, {}, 0, 0, 0, 0, 0, t, t, {}, { 4.0f, 4.0f }, {}, 1, false)); ed.sharp(); play({}, .1); const auto m = pa.getTransform(); ok(ed.zoom.zoomedSection() == i && m.mat00 > 1.6f && e->getLocalBounds().toFloat().expanded(1).contains(sec[(size_t)i].area.transformedBy(m)), "it comes closer, all of it: " + juce::String(m.mat00, 2)); shot("zoom" + juce::String(i)); }
       ok(found == 9, "every knob belongs to a section"); ed.zoom.zoomTo(-1); ed.sharp(); play({}, .3); }
     pa.askName(); play({}, .1); shot("name"); pa.mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), { 600.0f, 1010.0f }, {}, 0, 0, 0, 0, 0, &pa, &pa, {}, { 600.0f, 1010.0f }, {}, 1, false)); p.setUserName("MY RAINY SUNDAY BALLAD 2"); play({}, .1);
-    for (int w : { 750, 2250 }) { e->setSize(w, w * 1024 / 1500); ed.sharp(); play({}, .1); shot("w" + juce::String(w)); }
+    for (int w : { 750, 2250 }) { if (w > 1000) p.setUserName({}); e->setSize(w, w * 1024 / 1500); ed.sharp(); play({}, .1); shot("w" + juce::String(w)); }
     e.reset(); std::cout << (bad ? "FAILED " : "all fine ") << bad << "\n"; return bad ? 1 : 0;
 }

@@ -1,8 +1,11 @@
-/* the tooltips' words. Once the manual is on the homepage they are made from it (tools/manuals), then edit them there. */
+/* the tooltips' words, from the HEISSE LUFT manual (swtdr34mz-afk.github.io/manuals/heisse-luft/).
+   Made by the manual tools: edit the manual's words there, not here. */
 #pragma once
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "SAG", u8"The breath that has to build up first: off, light, medium, heavy. Every note gets its own: a little late, its own time to speak. It belongs to your playing, not to the sound." },
+    { "TAPE", u8"Recorded on tape: warmer, darker, loud moments bend softly. No hiss, no crackle." },
     { "PUMPE", u8"How hard he blows. Left: half breath, dark and airy. Right: bright, with bite, up to the growl. Pressure on the key, a breath controller or an MPE keyboard blow on top of it. The lights show the breath." },
     { "BOTTOM", u8"The weight of the low notes: a stronger ground tone and a still one an octave below. Fades out towards the top." },
     { "MOUTH", u8"How far the mouth moves with every note. More: the notes speak." },

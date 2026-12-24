@@ -14,6 +14,7 @@
 
 ## Code
 - `dsp/player.h` (the player), `dsp/room.h` (room by convolution, echo, guard), `dsp/notes.inc` + `res/notes/*.flac` made by `tools/bake.py`.
+- SAG (`Player::sag`, `later()` in the processor; remembered on the computer) and TAPE (`dsp/tape.h`), both as in HEILIGS BLECHLE.
 - `tools/sax.py`: the offline original. `tools/demo3.py`, `demo4.py` (NIGHT RAIN), `cmp.py [-t]`: engine against it, tuning at three rates.
 - `src/`: processor, editor (knob bodies lie in panel.jpg, code turns only line and scratches; lights come out of lit.jpg; keys are mixed
   from three pictures, `Works::fingers` is the fingering). MPE is switched in the display's menu.
@@ -24,7 +25,7 @@
 
 ## Open
 - Not checked by hand: a DAW, Windows, Mac, an MPE keyboard.
-- Before the release: independent check, manual and card on the homepage, P0RT4L entry; tooltips and manual text are hand written until then.
+- Independent check done on 24 Dec 2026, what it found is fixed. Website card and manual are ready in the website repo, branch `heisse-luft`.
 
 ## Next
-1. Verdict on the test version. 2. The points under Open. 3. Take `test` and `hold` off.
+1. Verdict on test version 3 (SAG, TAPE). 2. Take `test` and `hold` off, the PR out of draft: 1.0 follows by itself. 3. When all files are in the release: merge the website branch, look at card, picture and the Discord post.

@@ -95,7 +95,7 @@ def lift(f):
     for o in C.sc.objects:
         if o not in n and not o.parent: y=PY if 'flat' in o else (H/2-o.location.y)*100; o.location.z+=(ZS(y)+.004) if y>704 else .318
 def words():
-    plate(216,3.60); plate(1284,3.60); text('Heisse Luft',750,664,.10,.60,'Yellowtail-Regular',gld,ext=.022,bev=.011)
+    plate(216,3.60); plate(1284,3.60); plate(523,1.92); plate(977,1.92); text('Heisse Luft',750,664,.10,.60,'Yellowtail-Regular',gld,ext=.022,bev=.011)
     for t,x0,x1 in (('TONE',LEFT[0][1],LEFT[1][1]),('BREATH',LEFT[2][1],LEFT[3][1]),('PLAYER',RIGHT[0][1],RIGHT[1][1]),('STAGE',RIGHT[2][1],RIGHT[3][1])):
         m=(x0+x1)/2; w=len(t)*6+16; text(t,m,744,.006,.175,'Barlow-SemiBold',ink,sp=1.35)
         for a,b in ((x0-46,m-w),(m+w,x1+46)): p=U(a,744); r=U(b,744); box((p[0]+r[0])/2,p[1],.003,r[0]-p[0],.014,.012,inkd,0)

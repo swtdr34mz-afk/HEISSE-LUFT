@@ -49,7 +49,7 @@ public:
     enum { KEYS = 19 };                     /* eight cups, six touches, three palm keys, two on the bell */
 private:
     void draw(juce::Rectangle<int>); void hand(juce::Rectangle<int>);
-    Panel &panel; pics::Rgb state[3]; std::vector<uint8_t> a, b, w, warm; juce::Rectangle<int> area[KEYS]; float key[KEYS] {}, drawn[KEYS] {}, glow[KEYS] {}, dglow[KEYS] {}; juce::Image out; std::vector<juce::Image> tile; bool first = true;
+    Panel &panel; pics::Rgb state[3]; std::vector<uint8_t> a, b, c, w, w3, warm; juce::Rectangle<int> area[KEYS]; float key[KEYS] {}, drawn[KEYS] {}, glow[KEYS] {}, dglow[KEYS] {}; juce::Image out; std::vector<juce::Image> tile; bool first = true;
     static constexpr int TX = 10, TY = 4; juce::Rectangle<int> tileArea(int i) const;
 };
 class Help : public swtd::HelpButton
@@ -57,6 +57,17 @@ class Help : public swtd::HelpButton
 public:
     using swtd::HelpButton::HelpButton;
     void paint(juce::Graphics &) override;
+};
+/* SAG and TAPE: a small display beside the name, a click goes one further */
+class Switch : public juce::Component
+{
+public:
+    Switch(Panel &p, int q, juce::Rectangle<int> r) : param(q), panel(p) { setBounds(r); setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    void paint(juce::Graphics &) override; void mouseDown(const juce::MouseEvent &) override; void mouseEnter(const juce::MouseEvent &) override { repaint(); } void mouseExit(const juce::MouseEvent &) override { repaint(); }
+    void tick();
+    const int param;
+private:
+    Panel &panel; float drawn = -1; bool learning = false;
 };
 class Panel : public juce::Component, private juce::Timer
 {
@@ -74,7 +85,7 @@ public:
     void show(int p); void say(const juce::String &t, double ms = 1300);
     void tick(float dt);
     HeisseLuftProcessor &proc;
-    juce::OwnedArray<Control> controls; Works works; Lights lights;
+    juce::OwnedArray<Control> controls; juce::OwnedArray<Switch> switches; Works works; Lights lights;
     swtd::KofiButton kofi; Help help { "heisse-luft" };
     struct Look { juce::Image back, lit; double px = 0; };      /* the front, made for one size */
     const Look &look() const { return zoomed && closer.px > 0 ? closer : plain; }

@@ -95,16 +95,16 @@ void Works::fit(int wd, int h)
     /* where each key moves something, in the picture's 1400 x 576 */
     static constexpr float ST[8][2] = { { 85, 56 }, { 228, 59 }, { 378, 62 }, { 538, 66 }, { 762, 72 }, { 938, 77 }, { 1124, 82 }, { 1322, 87 } }, TO[6] = { 158, 303, 458, 850, 1031, 1223 }, PA[3] = { 65, 225, 385 };
     juce::Rectangle<float> r[KEYS]; for (int i = 0; i < 8; i++) r[i] = { ST[i][0] - ST[i][1] - 10, 268, 2 * ST[i][1] + 26, 200 }; for (int i = 0; i < 6; i++) r[8 + i] = { TO[i] - 38, 190, 76, 66 }; for (int i = 0; i < 3; i++) r[14 + i] = { PA[i] - 32, 78, 200, 100 }; r[17] = { 1018, 0, 190, 140 }; r[18] = { 1276, 0, 124, 140 };
-    const float u = 1400.0f / (float)wd, soft = 7; const size_t n = (size_t)(wd * h); a.assign(n, 0); b.assign(n, 0); w.assign(n, 255); warm.assign(n, 0); int x0[KEYS], y0[KEYS], x1[KEYS], y1[KEYS]; for (int i = 0; i < KEYS; i++) { x0[i] = wd; y0[i] = h; x1[i] = y1[i] = 0; }
-    for (int y = 0; y < h; y++) for (int x = 0; x < wd; x++) {      /* every pixel follows the key whose place is nearest; on the borders both, softly */
-        const float px = ((float)x + .5f) * u, py = ((float)y + .5f) * u; float d0 = 1e9f, d1 = 1e9f; int p = 0, q = 0;
-        for (int i = 0; i < KEYS; i++) { const float dx = juce::jmax(r[i].getX() - px, px - r[i].getRight()), dy = juce::jmax(r[i].getY() - py, py - r[i].getBottom()), d = dx > 0 && dy > 0 ? std::sqrt(dx * dx + dy * dy) : juce::jmax(dx, dy); if (d < d0) { d1 = d0; q = p; d0 = d; p = i; } else if (d < d1) { d1 = d; q = i; } }
-        const size_t at = (size_t)(y * wd + x); a[at] = (uint8_t)p; b[at] = (uint8_t)q; w[at] = (uint8_t)juce::roundToInt(255 * juce::jmin(1.0f, .5f + .5f * (d1 - d0) / soft));
+    const float u = 1400.0f / (float)wd, soft = 7; const size_t n = (size_t)(wd * h); a.assign(n, 0); b.assign(n, 0); c.assign(n, 0); w.assign(n, 255); w3.assign(n, 0); warm.assign(n, 0); int x0[KEYS], y0[KEYS], x1[KEYS], y1[KEYS]; for (int i = 0; i < KEYS; i++) { x0[i] = wd; y0[i] = h; x1[i] = y1[i] = 0; }
+    for (int y = 0; y < h; y++) for (int x = 0; x < wd; x++) {      /* every pixel follows the key whose place is nearest; on the borders two or three, softly */
+        const float px = ((float)x + .5f) * u, py = ((float)y + .5f) * u; float d0 = 1e9f, d1 = 1e9f, d2 = 1e9f; int p = 0, q = 0, o = 0;
+        for (int i = 0; i < KEYS; i++) { const float dx = juce::jmax(r[i].getX() - px, px - r[i].getRight()), dy = juce::jmax(r[i].getY() - py, py - r[i].getBottom()), d = dx > 0 && dy > 0 ? std::sqrt(dx * dx + dy * dy) : juce::jmax(dx, dy); if (d < d0) { d2 = d1; o = q; d1 = d0; q = p; d0 = d; p = i; } else if (d < d1) { d2 = d1; o = q; d1 = d; q = i; } else if (d < d2) { d2 = d; o = i; } }
+        const size_t at = (size_t)(y * wd + x); a[at] = (uint8_t)p; b[at] = (uint8_t)q; const float e1 = juce::jmax(0.0f, 1 - (d1 - d0) / soft), e2 = juce::jmax(0.0f, 1 - (d2 - d0) / soft), all = 1 + e1 + e2; c[at] = (uint8_t)o; w3[at] = (uint8_t)juce::roundToInt(255 * e2 / all); w[at] = (uint8_t)juce::jlimit(0, 255 - w3[at], juce::roundToInt(255 / all));
         {   /* the glow lies on the metal of the key itself and runs out softly round it */
             float d = 1e9f; auto to = [&](float x0_, float y0_, float x1_, float y1_, float rad) { const float vx = x1_ - x0_, vy = y1_ - y0_, t = juce::jlimit(0.0f, 1.0f, ((px - x0_) * vx + (py - y0_) * vy) / juce::jmax(1.0f, vx * vx + vy * vy)); d = juce::jmin(d, juce::jmax(0.0f, std::hypot(px - x0_ - t * vx, py - y0_ - t * vy) - rad)); };
-            for (int z : { p, q }) { if (z < 8) { to(ST[z][0], 316, ST[z][0], 316, ST[z][1]); to(ST[z][0], 316, ST[z][0], 446, 11); } else if (z < 14) to(TO[z - 8] + 3, 226, TO[z - 8] + 3, 226, 30); else if (z < 17) { to(PA[z - 14] + 20, 158, PA[z - 14] + 70, 120, 10); to(PA[z - 14] + 70, 120, PA[z - 14] + 132, 104, 20); } else { const float cx = z == 17 ? 1111.0f : 1376.0f; to(cx, 34, cx, 34, 78); } }
+            for (int z : { p, q, o }) { if (z < 8) { to(ST[z][0], 316, ST[z][0], 316, ST[z][1]); to(ST[z][0], 316, ST[z][0], 446, 11); } else if (z < 14) to(TO[z - 8] + 3, 226, TO[z - 8] + 3, 226, 30); else if (z < 17) { to(PA[z - 14] + 20, 158, PA[z - 14] + 70, 120, 10); to(PA[z - 14] + 70, 120, PA[z - 14] + 132, 104, 20); } else { const float cx = z == 17 ? 1111.0f : 1376.0f; to(cx, 34, cx, 34, 78); } }
             warm[at] = (uint8_t)juce::roundToInt(255 * std::exp(-(d / 22) * (d / 22))); }
-        for (int i : { p, q }) { if (i == q && w[at] == 255) continue; x0[i] = juce::jmin(x0[i], x); x1[i] = juce::jmax(x1[i], x + 1); y0[i] = juce::jmin(y0[i], y); y1[i] = juce::jmax(y1[i], y + 1); } }
+        for (int i : { p, q, o }) { if ((i == q && w[at] == 255) || (i == o && w3[at] == 0)) continue; x0[i] = juce::jmin(x0[i], x); x1[i] = juce::jmax(x1[i], x + 1); y0[i] = juce::jmin(y0[i], y); y1[i] = juce::jmax(y1[i], y + 1); } }
     for (int i = 0; i < KEYS; i++) area[i] = juce::Rectangle<int>::leftTopRightBottom(x0[i], y0[i], x1[i], y1[i]);
     out = juce::Image(juce::Image::RGB, wd, h, false, juce::SoftwareImageType()); tile.assign(TX * TY, {}); draw(out.getBounds()); hand(out.getBounds()); repaint();
 }
@@ -135,7 +135,7 @@ void Works::draw(juce::Rectangle<int> q)
     for (int y = 0; y < q.getHeight(); y++) {
         size_t s = (size_t)((y + q.getY()) * wd + q.getX()); uint8_t *d = o.getLinePointer(y); const uint8_t *p0 = &state[0].p[s * 3], *p1 = &state[1].p[s * 3], *p2 = &state[2].p[s * 3];
         for (int x = 0; x < q.getWidth(); x++, s++, p0 += 3, p1 += 3, p2 += 3, d += o.pixelStride) {
-            Part u = part[a[s]]; const int h = warm[s]; if (const int f = w[s]; f < 255) { const Part &v = part[b[s]]; auto mix = [f](int c, int e) { return (c * f + e * (255 - f)) / 255; }; for (int k = 0; k < 3; k++) u.m[k] = mix(u.m[k], v.m[k]); u.r = mix(u.r, v.r); u.g = mix(u.g, v.g); u.b = mix(u.b, v.b); }
+            Part u = part[a[s]]; const int h = warm[s]; if (const int f = w[s]; f < 255) { const Part &v = part[b[s]], &t = part[c[s]]; const int f3 = w3[s], f2 = 255 - f - f3; auto mix = [=](int i, int j, int k) { return (i * f + j * f2 + k * f3) / 255; }; for (int k = 0; k < 3; k++) u.m[k] = mix(u.m[k], v.m[k], t.m[k]); u.r = mix(u.r, v.r, t.r); u.g = mix(u.g, v.g, t.g); u.b = mix(u.b, v.b, t.b); }
             auto one = [&](int k) { return (p0[k] * u.m[0] + p1[k] * u.m[1] + p2[k] * u.m[2] + 2048) >> 12; };
             d[juce::PixelRGB::indexR] = (uint8_t)juce::jmin(255, one(0) * (256 + ((u.r - 256) * h >> 8)) >> 8); d[juce::PixelRGB::indexG] = (uint8_t)juce::jmin(255, one(1) * (256 + ((u.g - 256) * h >> 8)) >> 8); d[juce::PixelRGB::indexB] = (uint8_t)juce::jmin(255, one(2) * (256 + ((u.b - 256) * h >> 8)) >> 8); } }
 }
@@ -152,12 +152,30 @@ Panel::Panel(HeisseLuftProcessor &p) : proc(p), works(*this), lights(*this)
     { const auto m = pics::data("BarlowSemiBold_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
     works.setBounds(WINDOW); addAndMakeVisible(works); lights.setBounds(LIT); addAndMakeVisible(lights);
     for (auto &k : KNOBS) addAndMakeVisible(controls.add(new Control(*this, k.param, { k.x, YK }, RK))); addAndMakeVisible(controls.add(new Control(*this, PUMPE, { PX, PY }, RP)));
-    help.withManual(kManual, "HEISSE LUFT"); help.setBounds(321, 653, 26, 26); addAndMakeVisible(help); kofi.setBounds(357, 653, 26, 26); addAndMakeVisible(kofi);
+    help.withManual(kManual, "HEISSE LUFT"); help.setBounds(293, 653, 26, 26); addAndMakeVisible(help); kofi.setBounds(329, 653, 26, 26); addAndMakeVisible(kofi);
+    addAndMakeVisible(switches.add(new Switch(*this, SAG, { 434, 650, 178, 32 }))); addAndMakeVisible(switches.add(new Switch(*this, TAPE, { 888, 650, 178, 32 })));
     tag = pics::load("swtdr34mztag_png");
-    entry.setBounds(NAME.reduced(2, 2)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(20)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
+    entry.setBounds(NAME.reduced(2, 2)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(20)); entry.setJustification(juce::Justification::centred); entry.setIndents(4, 0); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff15110b)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
     startTimerHz(60);
+}
+void Switch::tick() { auto *p = panel.proc.param(param); const bool l = panel.proc.midiLearn.isLearning(p->getParameterIndex()); if (std::abs(p->getValue() - drawn) > 1e-5f || l != learning) { learning = l; repaint(); } }
+void Switch::mouseDown(const juce::MouseEvent &e)
+{
+    auto *p = panel.proc.param(param); if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, p); return; }
+    const int k = (juce::roundToInt(panel.proc.value(param)) + 1) % 4; swtd::gestureTouch(this, p); p->setValueNotifyingHost((float)k / 3.0f); if (param == SAG) winsize::keep("sag", k); repaint();
+}
+void Switch::paint(juce::Graphics &g)
+{
+    const auto r = getLocalBounds().toFloat(); drawn = panel.proc.param(param)->getValue(); const int k = juce::roundToInt(drawn * 3); const float lit = learning ? 0.5f : k == 0 ? 0.45f : 1.0f;
+    g.setGradientFill(juce::ColourGradient(Colour(0xff120e09).brighter(isMouseOver() ? 0.10f : 0.0f), r.getCentreX(), r.getCentreY(), Colour(0xff060504), r.getX(), r.getY(), true)); g.fillRoundedRectangle(r, 4);
+    const auto name = r.withTrimmedLeft(14).withWidth(48), val = r.withTrimmedLeft(66).withTrimmedRight(10); const juce::String t = shownAs(param, (float)k);
+    g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(16).withExtraKerningFactor(0.06f)); g.setColour(AMBER.withAlpha(0.8f)); g.drawText(DEF[param].name, name, juce::Justification::centredLeft, false);
+    g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(21).withExtraKerningFactor(0.06f));
+    if (k > 0) for (int i = 0; i < 8; i++) { const float a = (float)i * juce::MathConstants<float>::pi / 4; g.setColour(AMBER.withAlpha(0.055f)); g.drawText(t, val.translated(2.2f * std::cos(a), 2.2f * std::sin(a)), juce::Justification::centredRight, false); }
+    g.setColour(INK.withMultipliedAlpha(lit)); g.drawText(t, val, juce::Justification::centredRight, false);
+    { juce::Graphics::ScopedSaveState s(g); juce::Path c; c.addRoundedRectangle(r, 4); g.reduceClipRegion(c); g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.09f), r.getX() + 40, r.getY(), juce::Colours::transparentWhite, r.getX() + 62, r.getBottom() + 6, false)); g.fillRect(r); }
 }
 /* a section: the knobs under its name, the name itself is the click */
 std::vector<szoom::Section> Panel::sections()
@@ -198,7 +216,7 @@ void Panel::say(const juce::String &t, double ms) { note = t; noteEnd = juce::Ti
 void Panel::step(int d)
 {
     done(false); const auto own = userpresets::names(); const int f = proc.getNumPrograms(), n = f + own.size(); const auto u = proc.userName(); const int at = u.isNotEmpty() && own.contains(u) ? f + own.indexOf(u) : proc.program.load(), to = (at + d + n) % n;
-    if (to < f) proc.setCurrentProgram(to); else userpresets::load(proc, own[to - f]);
+    HeisseLuftProcessor::Turning all(proc); if (to < f) proc.setCurrentProgram(to); else userpresets::load(proc, own[to - f]);
 }
 void Panel::askName() { entry.setText(proc.userName(), false); entry.setVisible(true); entry.grabKeyboardFocus(); repaint(DISPLAY); }
 void Panel::done(bool keep)
@@ -218,12 +236,12 @@ void Panel::menu()
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(DISPLAY)), [me, own, u](int r) {
         if (me == nullptr || r == 0) return;
         auto &p = me->proc;
-        if (r >= OWN) userpresets::load(p, own[r - OWN]);
-        else if (r >= FACTORY) p.setCurrentProgram(r - FACTORY);
+        if (r >= OWN) { HeisseLuftProcessor::Turning all(p); userpresets::load(p, own[r - OWN]); }
+        else if (r >= FACTORY) { HeisseLuftProcessor::Turning all(p); p.setCurrentProgram(r - FACTORY); }
         else if (r == MPEITEM) { auto *q = p.param(MPE); swtd::gestureTouch(me.getComponent(), q); q->setValueNotifyingHost(q->getValue() > .5f ? 0.0f : 1.0f); me->say(juce::String("MPE   ") + shownAs(MPE, p.value(MPE))); }
         else if (r == ASK) me->askName();
         else if (r == OVER) { me->note = userpresets::save(p, u, u).isNotEmpty() ? "SAVED" : "NOT SAVED"; me->noteEnd = juce::Time::getMillisecondCounterHiRes() + 1300; me->repaint(DISPLAY); }
-        else if (r == DEL) { userpresets::file(u).moveToTrash(); p.setCurrentProgram(p.program); }
+        else if (r == DEL) { userpresets::file(u).moveToTrash(); HeisseLuftProcessor::Turning all(p); p.setCurrentProgram(p.program); }
         else if (r == OPEN) { userpresets::folder().createDirectory(); userpresets::folder().startAsProcess(); }
     });
 }
@@ -247,6 +265,7 @@ void Panel::tick(float dt)
 {
     works.step(dt); lights.tick(dt);
     for (auto *c : controls) { auto *p = proc.param(c->param); if (std::abs(p->getValue() - c->drawn) > 1e-5f) { c->repaint(); if (c->param == shown) repaint(DISPLAY); } else if (proc.midiLearn.isLearning(p->getParameterIndex())) c->repaint(); }
+    for (auto *s : switches) s->tick();
     if (note.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > noteEnd) { note = {}; repaint(DISPLAY); }
     if (seen != soundName()) { seen = soundName(); repaint(DISPLAY); }
 }
@@ -263,6 +282,7 @@ HeisseLuftEditor::HeisseLuftEditor(HeisseLuftProcessor &p) : AudioProcessorEdito
     tips = std::make_unique<swtd::Tips>(this, "heisse-luft", kTips);
     tips->setFinder([this](juce::Component &c, juce::Point<int> at) {
         swtd::Found f; if (auto *k = dynamic_cast<hl_ui::Control *>(&c)) { f.param = proc.param(k->param); f.label = DEF[k->param].name; }
+        else if (auto *s = dynamic_cast<hl_ui::Switch *>(&c)) f.label = DEF[s->param].name;
         else if (&c == &panel.works) f.label = "THE WORKS";
         else if (&c == &panel) f.label = panel.at(at);
         return f; });

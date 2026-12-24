@@ -2,9 +2,11 @@
  * Copyright (C) 2026 swtdr34mz (HEISSE LUFT) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "WindowSize.h"
 using namespace hlp;
 
 static constexpr float LEVEL = .15f;
+static float tapeOf(float v) { const float a[] = { 0, .22f, .42f, .80f }; return a[juce::jlimit(0, 3, juce::roundToInt(v))]; }
 Bank::Bank()
 {
     d.resize(hl::NNOTES); std::atomic<int> fine { 0 };
@@ -19,6 +21,8 @@ Bank::Bank()
 }
 juce::String hlp::shownAs(int p, float v)
 {
+    if (p == TAPE) { const char *n[] = { "OFF", "LIGHT", "WARM", "DARK" }; return n[juce::jlimit(0, 3, juce::roundToInt(v))]; }
+    if (p == SAG) { const char *n[] = { "OFF", "LIGHT", "MEDIUM", "HEAVY" }; return n[juce::jlimit(0, 3, juce::roundToInt(v))]; }
     if (p == MPE) return v > .5f ? "ON" : "OFF";
     if (p == VOL) return (v > .05f ? "+" : "") + juce::String(v, 1) + " dB";
     return juce::String(juce::roundToInt(v * 100));
@@ -29,6 +33,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HeisseLuftProcessor::layout(
     for (int p = 0; p < NPARAM; p++) {
         auto &d = DEF[p]; const juce::ParameterID id { d.id, 1 }; const auto name = juce::String(d.name).toLowerCase();
         if (p == MPE) { l.add(std::make_unique<juce::AudioParameterChoice>(id, "MPE", juce::StringArray { "OFF", "ON" }, (int)d.def)); continue; }
+        if (p == TAPE || p == SAG) { juce::StringArray a; for (int i = 0; i < 4; i++) a.add(shownAs(p, (float)i)); l.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, a, (int)d.def)); continue; }
         l.add(std::make_unique<juce::AudioParameterFloat>(id, name, juce::NormalisableRange<float>(d.lo, d.hi), d.def, juce::AudioParameterFloatAttributes()
             .withStringFromValueFunction([p](float v, int) { return shownAs(p, v); })
             .withValueFromStringFunction([p](const juce::String &t) { return t.getFloatValue() * (p == VOL ? 1.f : .01f); })));
@@ -39,31 +44,45 @@ HeisseLuftProcessor::HeisseLuftProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)), apvts(*this, nullptr, "HEISSELUFT", layout())
 {
     for (int p = 0; p < NPARAM; p++) { params[p] = apvts.getParameter(DEF[p].id); raw[p] = apvts.getRawParameterValue(DEF[p].id); }
+    if (const int k = juce::jlimit(0, 3, winsize::kept("sag", 2)); k != 2) params[SAG]->setValueNotifyingHost((float)k / 3.f);      /* it belongs to the way one plays: a new window starts with it */
 }
 bool HeisseLuftProcessor::isBusesLayoutSupported(const BusesLayout &l) const { auto o = l.getMainOutputChannelSet(); return o == juce::AudioChannelSet::mono() || o == juce::AudioChannelSet::stereo(); }
 void HeisseLuftProcessor::prepareToPlay(double sr, int block)
 {
     player = hl::Player(); player.prepare((float)sr, bank->notes); stage.prepare((float)sr); guard.prepare((float)sr, .74f);
-    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = 1; wheel = 0; untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
+    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = faded = 1; wheel = 0; untilControls = 0; nlate = 0; lastWait = 0; still = 1 << 30; tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune(); vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
     auto &s = player.s; s = { value(BOTTOM), value(MOUTH), value(AIR), value(GROWL), value(PUMPE), value(SCOOP), value(VIB) }; stage.room = value(ROOM); stage.clear();
-    L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples((int)guard.d[0].size()); ready = bank->good;
+    L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples((int)guard.d[0].size() + hl::Tape::LAG); ready = bank->good;
 }
 void HeisseLuftProcessor::controls()
 {
     auto g = [](float &a, float b) { a += (b - a) * .08f; }; auto &s = player.s;
-    g(s.bottom, value(BOTTOM)); g(s.mouth, value(MOUTH)); g(s.air, value(AIR)); g(s.growl, value(GROWL)); g(s.pump, value(PUMPE)); s.scoop = value(SCOOP); g(s.vib, juce::jmin(1.3f, value(VIB) + wheel * .8f)); stage.room = value(ROOM); player.mpe = value(MPE) > .5f; g(player.expr, cc11);
+    g(s.bottom, value(BOTTOM)); g(s.mouth, value(MOUTH)); g(s.air, value(AIR)); g(s.growl, value(GROWL)); g(s.pump, value(PUMPE)); s.scoop = value(SCOOP); g(s.vib, juce::jmin(1.3f, value(VIB) + wheel * .8f)); stage.room = value(ROOM); player.mpe = value(MPE) > .5f; g(player.expr, cc11); player.sag = value(SAG) / 3.f; tape.set(tapeOf(value(TAPE)));
 }
-void HeisseLuftProcessor::silence() { player.noteOff(); nheld = 0; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
+void HeisseLuftProcessor::now(const Late &e) { if (e.note < 0) player.noteOff(); else player.noteOn(e.note, e.vel, e.ch); }
+void HeisseLuftProcessor::later(int note, float vel, int ch)
+{
+    const float sag = value(SAG) / 3.f; if (note >= 0) lastWait = sag * (nlate > 0 || player.held() ? .001f + .012f * dice.uni() : .002f + .036f * dice.uni()) * (1.25f - .5f * vel);
+    const int in = juce::jmax(nlate > 0 ? late[nlate - 1].in : 0, (int)(lastWait * (float)getSampleRate())); const Late e { in, note, vel, ch }; if (in == 0 && nlate == 0) { now(e); return; }
+    if (nlate == 32) { now(late[0]); std::copy(late + 1, late + 32, late); nlate--; } late[nlate++] = e;
+}
+void HeisseLuftProcessor::silence() { nlate = 0; player.noteOff(); nheld = 0; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
 /* one player, one line: the last key wins, letting it go returns to the one still held */
 void HeisseLuftProcessor::play(int n, float v, int ch)
 {
     int k = 0; for (int i = 0; i < nheld; i++) if (held[i].note != n) held[k++] = held[i]; nheld = k; if (nheld == 32) { for (int i = 1; i < 32; i++) held[i - 1] = held[i]; nheld--; }
-    held[nheld++] = { n, v, ch }; player.noteOn(n, v, ch);
+    held[nheld++] = { n, v, ch }; later(n, v, ch);
 }
 void HeisseLuftProcessor::stop(int n)
 {
     const bool top = nheld > 0 && held[nheld - 1].note == n; int k = 0; for (int i = 0; i < nheld; i++) if (held[i].note != n) held[k++] = held[i]; nheld = k; if (!top) return;
-    if (nheld > 0) { const auto h = held[nheld - 1]; player.noteOn(h.note, h.vel, h.ch); } else player.noteOff();
+    if (nheld > 0) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch); } else later(-1, 0, 1);
+}
+/* the pedal comes up: all it held end at once, he never steps back through them */
+void HeisseLuftProcessor::letGo()
+{
+    const int was = nheld > 0 ? held[nheld - 1].note : -1; int k = 0; for (int i = 0; i < nheld; i++) { const int n = held[i].note; if (!waits[n] || isDown[n]) held[k++] = held[i]; } std::fill(std::begin(waits), std::end(waits), false); if (k == nheld) return;
+    nheld = k; if (nheld == 0) later(-1, 0, 1); else if (held[nheld - 1].note != was) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch); }
 }
 void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
 {
@@ -76,18 +95,21 @@ void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
     else if (m.isAllNotesOff() || m.isAllSoundOff()) silence();
     else if (m.isController()) { const float x = (float)m.getControllerValue() / 127.f; switch (m.getControllerNumber()) {
         case 1: wheel = x; break; case 2: player.breath = x; break; case 11: cc11 = x; break; case 121: wheel = 0; cc11 = 1; player.breath = -1; player.push = 0; player.bendAll = 0; break;
-        case 64: pedal = x >= .5f; if (!pedal) for (int n = 0; n < 128; n++) if (waits[n]) { waits[n] = false; if (!isDown[n]) stop(n); } break; default: break; } }
+        case 64: pedal = x >= .5f; if (!pedal) letGo(); break; default: break; } }
 }
 void HeisseLuftProcessor::render(float *l, float *r, int n)
 {
     float m[32];
     while (n > 0) {
         if (untilControls <= 0) { controls(); untilControls = 32; }
-        const int k = juce::jmin(n, untilControls); const bool live = player.sounding(); player.render(m, k); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f) * LEVEL;
+        while (nlate > 0 && late[0].in <= 0) { const Late e = late[0]; std::copy(late + 1, late + nlate, late); nlate--; now(e); }
+        const int k = nlate > 0 ? juce::jmin(n, untilControls, late[0].in) : juce::jmin(n, untilControls); for (int i = 0; i < nlate; i++) late[i].in -= k; const bool live = player.sounding(); player.render(m, k); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
         for (int i = 0; i < k; i++) {
-            vol += (to - vol) * .002f; float x, y; stage.run(m[i], live, x, y); x *= vol; y *= vol; guard.run(x, y);
+            vol += (to - vol) * .002f; float x, y; faded += (juce::jmin(1.0f, cc11 * 4) - faded) * .001f; stage.run(m[i] * faded, live, x, y); still = stage.busy() ? 0 : juce::jmin(still + 1, 1 << 30);
+            if (still < 4096) { x *= LEVEL; y *= LEVEL; tape.run(x, y); } else x = y = 0; x *= vol; y *= vol;      /* nothing sounds: nothing is computed */
+            guard.run(x, y);
             auto safe = [](float v) { return v > .9f ? .9f + .07f * std::tanh((v - .9f) / .07f) : v < -.9f ? -.9f + .07f * std::tanh((v + .9f) / .07f) : v; };
-            l[i] = safe(x); r[i] = safe(y); if (!std::isfinite(l[i]) || !std::isfinite(r[i])) { l[i] = r[i] = 0; guard.prepare((float)getSampleRate(), .74f); player.prepare((float)getSampleRate(), bank->notes); stage.clear(); nheld = 0; } }
+            l[i] = safe(x); r[i] = safe(y); if (!std::isfinite(l[i]) || !std::isfinite(r[i])) { l[i] = r[i] = 0; guard.prepare((float)getSampleRate(), .74f); player.prepare((float)getSampleRate(), bank->notes); stage.clear(); tape.prepare((float)getSampleRate()); nheld = nlate = 0; } }
         l += k; r += k; n -= k; untilControls -= k; }
 }
 void HeisseLuftProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &midi)
