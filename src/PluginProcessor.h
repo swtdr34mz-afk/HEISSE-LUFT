@@ -6,6 +6,7 @@
 #include "room.h"
 #include "tape.h"
 #include "SwtdMidiLearn.h"
+#include "SwtdTuning.h"
 
 namespace hlp {
 enum Param { BOTTOM, MOUTH, AIR, GROWL, PUMPE, SCOOP, VIB, ROOM, VOL, MPE, TAPE, SAG, NPARAM };
@@ -71,6 +72,7 @@ public:
     std::atomic<int> program { 0 };
     juce::AudioProcessorValueTreeState apvts;
 private:
+    swtd::Tuning tuning;                                                /* M1CR0 or another MTS-ESP master sets the scale */
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void handle(const juce::MidiMessage &); void play(int note, float vel, int ch); void stop(int note); void silence(); void letGo(); void controls(); void render(float *, float *, int);
     juce::SharedResourcePointer<hlp::Bank> bank; hl::Player player; hl::Stage stage; hl::Guard guard; hl::Tape tape; int still = 1 << 30;

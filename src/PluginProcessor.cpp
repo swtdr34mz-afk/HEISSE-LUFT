@@ -89,7 +89,7 @@ void HeisseLuftProcessor::letGo()
 void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
 {
     const int ch = juce::jlimit(1, 16, m.getChannel()); const bool own = value(MPE) > .5f && ch > 1;
-    if (m.isNoteOn()) { const int n = m.getNoteNumber(); isDown[n] = true; waits[n] = false; play(n, m.getFloatVelocity(), ch); }
+    if (m.isNoteOn()) { if (tuning.skips(m.getNoteNumber())) return; const int n = m.getNoteNumber(); isDown[n] = true; waits[n] = false; play(n, m.getFloatVelocity(), ch); }
     else if (m.isNoteOff()) { const int n = m.getNoteNumber(); isDown[n] = false; if (pedal) waits[n] = true; else stop(n); }
     else if (m.isPitchWheel()) { const float x = (float)(m.getPitchWheelValue() - 8192) / 8192.f; if (own) player.bend[ch] = 48 * x; else player.bendAll = 2 * x; }
     else if (m.isChannelPressure()) { const float x = (float)m.getChannelPressureValue() / 127.f; if (own) player.press[ch] = x; else player.push = x; }
@@ -116,7 +116,7 @@ void HeisseLuftProcessor::render(float *l, float *r, int n)
 }
 void HeisseLuftProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &midi)
 {
-    juce::ScopedNoDenormals nd; const int n = buf.getNumSamples(); if (!ready || L.empty()) { buf.clear(); return; }
+    juce::ScopedNoDenormals nd; tuning.update(); player.tuned = tuning.semis; const int n = buf.getNumSamples(); if (!ready || L.empty()) { buf.clear(); return; }
     auto out = [&](int from, int to) { while (from < to) { const int c = juce::jmin(to - from, (int)L.size()); render(L.data(), R.data(), c);
         if (buf.getNumChannels() >= 2) { buf.copyFrom(0, from, L.data(), c); buf.copyFrom(1, from, R.data(), c); } else if (buf.getNumChannels() == 1) for (int i = 0; i < c; i++) buf.setSample(0, from + i, .5f * (L[(size_t)i] + R[(size_t)i]));
         from += c; } };
