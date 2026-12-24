@@ -1,0 +1,37 @@
+# The picture as Windows draws it (Direct2D): all tests of hl_test, the time a picture takes, the screenshots as an artifact.
+# Runs when the drawing code changes. It informs, it does not keep a pull request from merging.
+name: windows picture
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/PluginEditor.*', 'src/Pictures.h', 'tools/hl_test.cpp', '.github/workflows/windows-picture.yml']
+permissions:
+  contents: read
+concurrency:
+  group: picture-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: build
+        shell: bash
+        run: |
+          cmake -B build-tools -DHL_TOOLS=ON -DHL_FORMATS=VST3 > /dev/null
+          cmake --build build-tools --config Release --target hl_test --parallel 4 > log.txt || { grep -E "error" log.txt | head -20; exit 1; }
+      - name: test
+        shell: bash
+        run: |
+          mkdir -p shots
+          "$(find build-tools -name 'hl_test.exe' | head -1)" shots | tee time.txt | grep -E "FAIL|all fine|grid|picture"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-picture
+          path: |
+            shots/*.png
+            time.txt
