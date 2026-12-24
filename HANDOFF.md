@@ -1,8 +1,7 @@
 # HANDOFF - HEISSE LUFT (tenor saxophone, solo)
 
 ## State
-- Plugin (VST3/AU/LV2/Standalone, code Hslf). NOT released: the owner stopped 1.0 on 24 Dec 2026 (a grid over the picture on Windows, a slide that SAG added). Both fixed, test version 4.
-- PR 1: draft, labels `test` + `hold`. Card and manual are ready in the website repo, branch `heisse-luft`.
+- Plugin (VST3/AU/LV2/Standalone, code Hslf): test version 4 approved, 1.0 goes out on 24 Dec 2026. Card and manual are in the website repo.
 
 ## Decided
 - One instrument, one line, dark and smoky. Low notes as fat as HEILANDZACK's. Sound of example 2 approved.
@@ -32,4 +31,4 @@
 - Independent check done on 24 Dec 2026, what it found is fixed. 
 
 ## Next
-1. Verdict on test version 4. 2. `test` and `hold` off, the PR out of draft: 1.0 follows by itself. 3. When all files are in the release: merge the website branch, look at card, picture and the Discord post.
+- Nothing planned: wait for what the players say.
