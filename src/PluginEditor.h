@@ -45,11 +45,12 @@ public:
     void paint(juce::Graphics &) override;
     void step(float dt);
     void fit(int w, int h);
+    const juce::Image &whole() const { return out; }
     static void fingers(int note, bool closed[19]);
     enum { KEYS = 19 };                     /* eight cups, six touches, three palm keys, two on the bell */
 private:
     void draw(juce::Rectangle<int>); void hand(juce::Rectangle<int>);
-    Panel &panel; pics::Rgb state[3]; std::vector<uint8_t> a, b, c, w, w3, warm; juce::Rectangle<int> area[KEYS]; float key[KEYS] {}, drawn[KEYS] {}, glow[KEYS] {}, dglow[KEYS] {}; juce::Image out; std::vector<juce::Image> tile; bool first = true;
+    Panel &panel; pics::Rgb state[3]; std::vector<uint8_t> a, b, c, w, w3, warm; juce::Rectangle<int> area[KEYS]; float key[KEYS] {}, drawn[KEYS] {}, glow[KEYS] {}, dglow[KEYS] {}; juce::Image out, screen; bool first = true;
     static constexpr int TX = 10, TY = 4; juce::Rectangle<int> tileArea(int i) const;
 };
 class Help : public swtd::HelpButton

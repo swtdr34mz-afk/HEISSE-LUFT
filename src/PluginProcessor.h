@@ -61,6 +61,7 @@ public:
     juce::RangedAudioParameter *param(int p) const { return params[p]; }
     float value(int p) const { return raw[p]->load(); }
     float breath() const { return breathShown.load(); }      /* for the picture: how hard it is blown */
+    int phrases() const { return player.phrases; }
     int fingered() const { return noteShown.load(); }         /* and the key the fingers hold, -1: none */
     bool notesGood() const { return bank->good; }
     float passed() const { return guard.g; }
@@ -75,7 +76,8 @@ private:
     juce::SharedResourcePointer<hlp::Bank> bank; hl::Player player; hl::Stage stage; hl::Guard guard; hl::Tape tape; int still = 1 << 30;
     struct Down { int note; float vel; int ch; }; Down held[32] {}; int nheld = 0; bool pedal = false, waits[128] {}, isDown[128] {};
     /* SAG: what the fingers do reaches him a little later, always in order */
-    struct Late { int in, note; float vel; int ch; } late[32] {}; int nlate = 0; float lastWait = 0; hl::Rng dice; void later(int note, float vel, int ch); void now(const Late &);
+    struct Late { int in, note; float vel; int ch; bool apart; } late[32] {}; int nlate = 0; float lastWait = 0; hl::Rng dice; int sinceUp = 0;      /* samples since the last key came up: whether a note is bound is decided by the keys, not by what SAG makes of them */
+    void later(int note, float vel, int ch, bool tied = false); void now(const Late &);
     float faded = 1, cc11 = 1, wheel = 0, vol = 1; int untilControls = 0; bool ready = false;
     juce::RangedAudioParameter *params[hlp::NPARAM] {}; std::atomic<float> *raw[hlp::NPARAM] {}; std::atomic<float> breathShown { 0 }; std::atomic<int> noteShown { -1 };
     juce::CriticalSection nameLock; juce::String user; std::vector<float> L, R;

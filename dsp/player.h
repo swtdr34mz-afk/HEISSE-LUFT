@@ -38,20 +38,21 @@ public:
         n1 = loud(a1); n2 = loud(a2); nk = loud(k1); ni = loud(i1);
         const float L[] = { .3f, .25f, .19f, .045f, .33f, .16f, .09f, .06f, .08f, .015f }; for (int i = 0; i < 10; i++) w[i].init(L[i], r);
         V = Vs = 0; gain = env = 0; rmsA = rmsB = 0; flow = 0; inhale = 9; key = 60; K = goal = 60; last[0] = last[1] = -1; clickEnv = 0; tone0 = 0; phraseT = 0; dip = 0; bendNow = 0; O = 1; G = 0; phW = phG = phF = phV = 0; }
-    void noteOn(int k, float vel, int ch) {
-        const bool bound = on && (gate || tOff < .035f); const int was = key; channel = ch; key = k; v0 = vel; tOff = 0;
+    void noteOn(int k, float vel, int ch, bool fresh_ = false) {
+        const bool bound = !fresh_ && on && (gate || tOff < .035f); const int was = key; channel = ch; key = k; v0 = vel; tOff = 0;
         click(bound ? 1.f : .7f);
         if (!bound) {
             const float left = gain; juce_unused(left); for (auto &x : reader) if (x.on) { x.from = x.g; x.dying = true; x.u = 0; x.du = 1 / (.006f * sr); }
-            on = gate = true; t = 0; phraseT = 0; K = goal = from = (float)k; kx = 1; O = .25f; env = 0; Reader &x = fresh(); start(x, pick(k), 0); x.g = 1; x.u = 1; x.du = 0; dip = 0; hit = 1; scoop = 1.15f * s.scoop * (.55f + .9f * r.uni()); rise_ = curve = 0; if (sag > 0) { /* SAG: the breath has to build up first, every phrase in its own way */ rise_ = sag * (.045f + .125f * r.uni()) * (1.25f - .5f * vel); curve = .7f + .8f * r.uni(); scoop += sag * (.03f + .16f * r.uni()) * (r.uni() < .15f ? -.5f : 1.f); } if (inhale < .34f) inhale = 9;
+            phrases++; on = gate = true; t = 0; phraseT = 0; K = goal = from = (float)k; kx = 1; O = .25f; env = 0; Reader &x = fresh(); start(x, pick(k), 0); x.g = 1; x.u = 1; x.du = 0; dip = 0; hit = 1; scoop = 1.15f * s.scoop * (.55f + .9f * r.uni()); rise_ = curve = 0; if (sag > 0) { /* SAG: the breath has to build up first, every phrase in its own way */ rise_ = sag * (.045f + .125f * r.uni()) * (1.25f - .5f * vel); curve = .7f + .8f * r.uni(); }      /* (never the pitch: a slide is SCOOP's business alone) */ if (inhale < .34f) inhale = 9;
             Vs = V = target(); fallT = 0; return; }
-        gate = true; t = 0; const float leap = (float)(k - was); from = K; goal = (float)k; kx = 0; kw = (.016f + .0012f * std::fabs(leap)) * (.8f + .5f * r.uni()); dipTo = (.14f + .022f * std::min(9.f, std::fabs(leap))) * (.7f + .6f * r.uni()); dipT = 0; dipW = .013f + .004f * r.uni(); if (sag > 0) { const float z = 1 + sag * (.9f * r.uni() - .1f); kw *= z; dipW *= z; dipTo *= 1 + .4f * sag * r.bi(); } hit = .3f; scoop *= .2f; O = std::min(O, .55f); fallT = 0;
+        gate = true; t = 0; const float leap = (float)(k - was); from = K; goal = (float)k; kx = 0; kw = (.016f + .0012f * std::fabs(leap)) * (.8f + .5f * r.uni()); dipTo = (.14f + .022f * std::min(9.f, std::fabs(leap))) * (.7f + .6f * r.uni()); dipT = 0; dipW = .013f + .004f * r.uni(); if (sag > 0) dipTo *= 1 + .4f * sag * r.bi(); hit = .3f; scoop *= .2f; O = std::min(O, .55f); fallT = 0;
         const float lp = .026f * (.8f + .5f * r.uni()); const int n = pick(k); const double at = enter(n, 2 * lp); const float du = 1 / (2 * lp * sr);
         Reader &x = fresh(); for (auto &y : reader) if (y.on && &y != &x) { y.from = y.g; y.dying = true; y.u = 0; y.du = du; }
         start(x, n, at); x.g = 0; x.u = 0; x.du = du; x.dying = false; x.from = 0; }
     void noteOff() { if (gate) { gate = false; tOff = 0; } }
     bool sounding() const { return on || inhale < .34f || clickEnv > 1e-4f; }
     bool held() const { return gate; }
+    int phrases = 0;      /* breaths taken so far */
     int fingers() const { return gate || (on && tOff < .12f) ? key : -1; }
     float blowing() const { return on ? clampf(V, 0, 1) * env : 0; }
     /* adds n samples, mono */

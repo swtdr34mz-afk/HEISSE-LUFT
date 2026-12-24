@@ -50,7 +50,7 @@ bool HeisseLuftProcessor::isBusesLayoutSupported(const BusesLayout &l) const { a
 void HeisseLuftProcessor::prepareToPlay(double sr, int block)
 {
     player = hl::Player(); player.prepare((float)sr, bank->notes); stage.prepare((float)sr); guard.prepare((float)sr, .74f);
-    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = faded = 1; wheel = 0; untilControls = 0; nlate = 0; lastWait = 0; still = 1 << 30; tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune(); vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
+    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = faded = 1; wheel = 0; untilControls = 0; nlate = 0; lastWait = 0; sinceUp = 1 << 29; still = 1 << 30; tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune(); vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
     auto &s = player.s; s = { value(BOTTOM), value(MOUTH), value(AIR), value(GROWL), value(PUMPE), value(SCOOP), value(VIB) }; stage.room = value(ROOM); stage.clear();
     L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples((int)guard.d[0].size() + hl::Tape::LAG); ready = bank->good;
 }
@@ -59,11 +59,13 @@ void HeisseLuftProcessor::controls()
     auto g = [](float &a, float b) { a += (b - a) * .08f; }; auto &s = player.s;
     g(s.bottom, value(BOTTOM)); g(s.mouth, value(MOUTH)); g(s.air, value(AIR)); g(s.growl, value(GROWL)); g(s.pump, value(PUMPE)); s.scoop = value(SCOOP); g(s.vib, juce::jmin(1.3f, value(VIB) + wheel * .8f)); stage.room = value(ROOM); player.mpe = value(MPE) > .5f; g(player.expr, cc11); player.sag = value(SAG) / 3.f; tape.set(tapeOf(value(TAPE)));
 }
-void HeisseLuftProcessor::now(const Late &e) { if (e.note < 0) player.noteOff(); else player.noteOn(e.note, e.vel, e.ch); }
-void HeisseLuftProcessor::later(int note, float vel, int ch)
+void HeisseLuftProcessor::now(const Late &e) { if (e.note < 0) player.noteOff(); else player.noteOn(e.note, e.vel, e.ch, e.apart); }
+/* tied: another key is still down */
+void HeisseLuftProcessor::later(int note, float vel, int ch, bool tied)
 {
-    const float sag = value(SAG) / 3.f; if (note >= 0) lastWait = sag * (nlate > 0 || player.held() ? .001f + .012f * dice.uni() : .002f + .036f * dice.uni()) * (1.25f - .5f * vel);
-    const int in = juce::jmax(nlate > 0 ? late[nlate - 1].in : 0, (int)(lastWait * (float)getSampleRate())); const Late e { in, note, vel, ch }; if (in == 0 && nlate == 0) { now(e); return; }
+    const float sag = value(SAG) / 3.f; if (note >= 0) lastWait = sag * (tied ? .001f + .012f * dice.uni() : .002f + .036f * dice.uni()) * (1.25f - .5f * vel); else sinceUp = 0;
+    const bool apart = note >= 0 && !tied && sinceUp > (int)(.035 * getSampleRate());
+    const int in = juce::jmax(nlate > 0 ? late[nlate - 1].in : 0, (int)(lastWait * (float)getSampleRate())); const Late e { in, note, vel, ch, apart }; if (in == 0 && nlate == 0) { now(e); return; }
     if (nlate == 32) { now(late[0]); std::copy(late + 1, late + 32, late); nlate--; } late[nlate++] = e;
 }
 void HeisseLuftProcessor::silence() { nlate = 0; player.noteOff(); nheld = 0; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
@@ -71,18 +73,18 @@ void HeisseLuftProcessor::silence() { nlate = 0; player.noteOff(); nheld = 0; st
 void HeisseLuftProcessor::play(int n, float v, int ch)
 {
     int k = 0; for (int i = 0; i < nheld; i++) if (held[i].note != n) held[k++] = held[i]; nheld = k; if (nheld == 32) { for (int i = 1; i < 32; i++) held[i - 1] = held[i]; nheld--; }
-    held[nheld++] = { n, v, ch }; later(n, v, ch);
+    held[nheld++] = { n, v, ch }; later(n, v, ch, nheld > 1);
 }
 void HeisseLuftProcessor::stop(int n)
 {
     const bool top = nheld > 0 && held[nheld - 1].note == n; int k = 0; for (int i = 0; i < nheld; i++) if (held[i].note != n) held[k++] = held[i]; nheld = k; if (!top) return;
-    if (nheld > 0) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch); } else later(-1, 0, 1);
+    if (nheld > 0) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch, true); } else later(-1, 0, 1);
 }
 /* the pedal comes up: all it held end at once, he never steps back through them */
 void HeisseLuftProcessor::letGo()
 {
     const int was = nheld > 0 ? held[nheld - 1].note : -1; int k = 0; for (int i = 0; i < nheld; i++) { const int n = held[i].note; if (!waits[n] || isDown[n]) held[k++] = held[i]; } std::fill(std::begin(waits), std::end(waits), false); if (k == nheld) return;
-    nheld = k; if (nheld == 0) later(-1, 0, 1); else if (held[nheld - 1].note != was) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch); }
+    nheld = k; if (nheld == 0) later(-1, 0, 1); else if (held[nheld - 1].note != was) { const auto h = held[nheld - 1]; later(h.note, h.vel, h.ch, true); }
 }
 void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
 {
@@ -103,7 +105,7 @@ void HeisseLuftProcessor::render(float *l, float *r, int n)
     while (n > 0) {
         if (untilControls <= 0) { controls(); untilControls = 32; }
         while (nlate > 0 && late[0].in <= 0) { const Late e = late[0]; std::copy(late + 1, late + nlate, late); nlate--; now(e); }
-        const int k = nlate > 0 ? juce::jmin(n, untilControls, late[0].in) : juce::jmin(n, untilControls); for (int i = 0; i < nlate; i++) late[i].in -= k; const bool live = player.sounding(); player.render(m, k); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
+        const int k = nlate > 0 ? juce::jmin(n, untilControls, late[0].in) : juce::jmin(n, untilControls); for (int i = 0; i < nlate; i++) late[i].in -= k; sinceUp = juce::jmin(sinceUp + k, 1 << 29); const bool live = player.sounding(); player.render(m, k); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
         for (int i = 0; i < k; i++) {
             vol += (to - vol) * .002f; float x, y; faded += (juce::jmin(1.0f, cc11 * 4) - faded) * .001f; stage.run(m[i] * faded, live, x, y); still = stage.busy() ? 0 : juce::jmin(still + 1, 1 << 30);
             if (still < 4096) { x *= LEVEL; y *= LEVEL; tape.run(x, y); } else x = y = 0; x *= vol; y *= vol;      /* nothing sounds: nothing is computed */

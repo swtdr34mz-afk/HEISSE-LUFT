@@ -106,7 +106,7 @@ void Works::fit(int wd, int h)
             warm[at] = (uint8_t)juce::roundToInt(255 * std::exp(-(d / 22) * (d / 22))); }
         for (int i : { p, q, o }) { if ((i == q && w[at] == 255) || (i == o && w3[at] == 0)) continue; x0[i] = juce::jmin(x0[i], x); x1[i] = juce::jmax(x1[i], x + 1); y0[i] = juce::jmin(y0[i], y); y1[i] = juce::jmax(y1[i], y + 1); } }
     for (int i = 0; i < KEYS; i++) area[i] = juce::Rectangle<int>::leftTopRightBottom(x0[i], y0[i], x1[i], y1[i]);
-    out = juce::Image(juce::Image::RGB, wd, h, false, juce::SoftwareImageType()); tile.assign(TX * TY, {}); draw(out.getBounds()); hand(out.getBounds()); repaint();
+    out = juce::Image(juce::Image::RGB, wd, h, false, juce::SoftwareImageType()); screen = juce::Image(juce::Image::ARGB, wd, h, true, juce::NativeImageType()); draw(out.getBounds()); hand(out.getBounds()); repaint();
 }
 void Works::step(float dt)
 {
@@ -120,11 +120,12 @@ void Works::step(float dt)
     dirty.consolidate(); for (auto &q : dirty) draw(q);
     for (auto &q : dirty) hand(q);
 }
-/* the changed part goes to the screen's kind of picture, tile by tile */
+/* the changed part goes to the screen's kind of picture, field by field, pixel on pixel. The window is then drawn as ONE picture: fields drawn side by side
+   at a size between two pixels showed their edges as a grid */
 void Works::hand(juce::Rectangle<int> q)
 {
-    const float s = (float)getWidth() / (float)out.getWidth();
-    for (int i = 0; i < TX * TY; i++) { const auto t = tileArea(i); if (!t.intersects(q)) continue; tile[(size_t)i] = pics::finished(out.getClippedImage(t).createCopy()); repaint((t.toFloat() * s).getSmallestIntegerContainer().expanded(1)); }
+    const float s = (float)getWidth() / (float)out.getWidth(); juce::Graphics g(screen);
+    for (int i = 0; i < TX * TY; i++) { const auto t = tileArea(i); if (!t.intersects(q)) continue; g.drawImageAt(pics::finished(out.getClippedImage(t).createCopy()), t.getX(), t.getY()); repaint((t.toFloat() * s).getSmallestIntegerContainer().expanded(1)); }
 }
 void Works::draw(juce::Rectangle<int> q)
 {
@@ -142,8 +143,7 @@ void Works::draw(juce::Rectangle<int> q)
 void Works::paint(juce::Graphics &g)
 {
     if (!out.isValid()) { g.fillAll(Colour(0xff060606)); return; }
-    g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); const float s = (float)getWidth() / (float)out.getWidth(); const auto clip = g.getClipBounds().toFloat();
-    for (int i = 0; i < TX * TY; i++) { const auto t = tileArea(i); if (tile[(size_t)i].isValid() && (t.toFloat() * s).expanded(1).intersects(clip)) g.drawImageTransformed(tile[(size_t)i], juce::AffineTransform::translation((float)t.getX(), (float)t.getY()).scaled(s)); }
+    g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); g.drawImageTransformed(screen, juce::AffineTransform::scale((float)getWidth() / (float)out.getWidth()));
 }
 
 Panel::Panel(HeisseLuftProcessor &p) : proc(p), works(*this), lights(*this)
