@@ -31,6 +31,7 @@ class Player
 {
 public:
     Knobs s; float bendAll = 0, bend[17]{}, press[17]{}, push = 0, expr = 1, breath = -1, sag = 0; bool mpe = true;      /* breath: from a breath controller, -1: none */
+    const float *tuned = nullptr; float tn(int key) const { return tuned ? tuned[key & 127] : 0.f; }   /* the scale of the session (MTS-ESP): semitones for each key */ int like(int key) const { return (int)std::lround((float)key + tn(key)); }
     void prepare(float rate, const Data *notes) {
         sr = rate; data = notes; r.s = 0x51f15eedu; for (auto &x : reader) x = Reader(); on = gate = false; quiet = 1 << 30; tick = 0;
         m1.band(430, 800, sr); m2.band(820, 1650, sr); m3.band(1700, 3400, sr); m4.band(540, 960, sr); a1.band(420, 1500, sr); a2.band(1500, 3300, sr); k1.band(260, 1100, sr); i1.band(550, 2100, sr); hp.high(40, sr);
@@ -43,10 +44,10 @@ public:
         click(bound ? 1.f : .7f);
         if (!bound) {
             const float left = gain; juce_unused(left); for (auto &x : reader) if (x.on) { x.from = x.g; x.dying = true; x.u = 0; x.du = 1 / (.006f * sr); }
-            phrases++; on = gate = true; t = 0; phraseT = 0; K = goal = from = (float)k; kx = 1; O = .25f; env = 0; Reader &x = fresh(); start(x, pick(k), 0); x.g = 1; x.u = 1; x.du = 0; dip = 0; hit = 1; scoop = 1.15f * s.scoop * (.55f + .9f * r.uni()); rise_ = curve = 0; if (sag > 0) { /* SAG: the breath has to build up first, every phrase in its own way */ rise_ = sag * (.045f + .125f * r.uni()) * (1.25f - .5f * vel); curve = .7f + .8f * r.uni(); }      /* (never the pitch: a slide is SCOOP's business alone) */ if (inhale < .34f) inhale = 9;
+            phrases++; on = gate = true; t = 0; phraseT = 0; K = goal = from = (float)k + tn(k); kx = 1; O = .25f; env = 0; Reader &x = fresh(); start(x, pick(like(k)), 0); x.g = 1; x.u = 1; x.du = 0; dip = 0; hit = 1; scoop = 1.15f * s.scoop * (.55f + .9f * r.uni()); rise_ = curve = 0; if (sag > 0) { /* SAG: the breath has to build up first, every phrase in its own way */ rise_ = sag * (.045f + .125f * r.uni()) * (1.25f - .5f * vel); curve = .7f + .8f * r.uni(); }      /* (never the pitch: a slide is SCOOP's business alone) */ if (inhale < .34f) inhale = 9;
             Vs = V = target(); fallT = 0; return; }
-        gate = true; t = 0; const float leap = (float)(k - was); from = K; goal = (float)k; kx = 0; kw = (.016f + .0012f * std::fabs(leap)) * (.8f + .5f * r.uni()); dipTo = (.14f + .022f * std::min(9.f, std::fabs(leap))) * (.7f + .6f * r.uni()); dipT = 0; dipW = .013f + .004f * r.uni(); if (sag > 0) dipTo *= 1 + .4f * sag * r.bi(); hit = .3f; scoop *= .2f; O = std::min(O, .55f); fallT = 0;
-        const float lp = .026f * (.8f + .5f * r.uni()); const int n = pick(k); const double at = enter(n, 2 * lp); const float du = 1 / (2 * lp * sr);
+        gate = true; t = 0; const float leap = (float)(k - was); from = K; goal = (float)k + tn(k); kx = 0; kw = (.016f + .0012f * std::fabs(leap)) * (.8f + .5f * r.uni()); dipTo = (.14f + .022f * std::min(9.f, std::fabs(leap))) * (.7f + .6f * r.uni()); dipT = 0; dipW = .013f + .004f * r.uni(); if (sag > 0) dipTo *= 1 + .4f * sag * r.bi(); hit = .3f; scoop *= .2f; O = std::min(O, .55f); fallT = 0;
+        const float lp = .026f * (.8f + .5f * r.uni()); const int n = pick(like(k)); const double at = enter(n, 2 * lp); const float du = 1 / (2 * lp * sr);
         Reader &x = fresh(); for (auto &y : reader) if (y.on && &y != &x) { y.from = y.g; y.dying = true; y.u = 0; y.du = du; }
         start(x, n, at); x.g = 0; x.u = 0; x.du = du; x.dying = false; x.from = 0; }
     void noteOff() { if (gate) { gate = false; tOff = 0; } }
@@ -90,7 +91,7 @@ private:
         const float to = target(); Vs += (to - Vs) * (1 - std::exp(-dt / .022f)); const float swell = .20f * smo((t - .12f) / .9f) * std::exp(-std::max(0.f, t - 1.5f) / 2.2f) - .04f;
         hit *= std::exp(-dt / .045f); V = clampf(Vs + swell + .24f * hit * v0 + .035f * x[4] + dep * .055f * wv, .02f, 1.12f); if (rise_ > 0) V *= 1 - .42f * sag * (1 - smo(phraseT / (1.7f * rise_))); O += (1 - O) * (1 - std::exp(-dt / (phraseT < .3f ? .10f : .05f)));
         /* the pitch */
-        if (kx < 1) { kx = std::min(1.f, kx + dt / kw); K = from + (goal - from) * smo(kx); } else K = goal; scoop *= std::exp(-dt / .062f); const float b = bendAll + (mpe && channel > 1 ? bend[channel] : 0.f); bendNow += (b - bendNow) * (1 - std::exp(-dt / .008f));
+        goal = (float)key + tn(key); if (kx < 1) { kx = std::min(1.f, kx + dt / kw); K = from + (goal - from) * smo(kx); } else K = goal; scoop *= std::exp(-dt / .062f); const float b = bendAll + (mpe && channel > 1 ? bend[channel] : 0.f); bendNow += (b - bendNow) * (1 - std::exp(-dt / .008f));
         fallT = gate ? 0 : smo((tOff + .02f) / .28f) * .5f; const float k = K + bendNow - scoop + dep * (.17f * wv - .06f) + .022f * x[2] + .010f * x[3] - fallT;
         rateTo = std::exp2(k / 12.f); if (t <= dt * 1.5f && phraseT <= dt * 1.5f) rate = rateTo; dipT += dt; const float dd_ = (dipT - 1.2f * dipW) / dipW; dip = dipTo * std::exp(-dd_ * dd_);
         /* loudness */
