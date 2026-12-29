@@ -96,7 +96,7 @@ void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
     else if (m.isAftertouch()) player.push = (float)m.getAfterTouchValue() / 127.f;
     else if (m.isAllNotesOff() || m.isAllSoundOff()) silence();
     else if (m.isController()) { const float x = (float)m.getControllerValue() / 127.f; switch (m.getControllerNumber()) {
-        case 1: wheel = x; break; case 2: player.breath = x; break; case 11: cc11 = x; break; case 121: wheel = 0; cc11 = 1; player.breath = -1; player.push = 0; player.bendAll = 0; break;
+        case 1: wheel = x; break; case 2: player.breath = x; break; case 11: cc11 = x; break; case 121: wheel = 0; cc11 = 1; player.breath = -1; player.push = 0; player.bendAll = 0; pedal = false; letGo(); break;
         case 64: pedal = x >= .5f; if (!pedal) letGo(); break; default: break; } }
 }
 void HeisseLuftProcessor::render(float *l, float *r, int n)
