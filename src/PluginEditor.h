@@ -53,6 +53,14 @@ private:
     Panel &panel; pics::Rgb state[3]; std::vector<uint8_t> a, b, c, w, w3, warm; juce::Rectangle<int> area[KEYS]; float key[KEYS] {}, drawn[KEYS] {}, glow[KEYS] {}, dglow[KEYS] {}; juce::Image out, screen; bool first = true;
     static constexpr int TX = 10, TY = 4; juce::Rectangle<int> tileArea(int i) const;
 };
+class Breath : public swtd::BreathKey      /* what blows the saxophone: a plate at the foot of the window, and a thread of light as long as the breath that comes in */
+{
+public:
+    explicit Breath(Panel &);
+private:
+    void draw(juce::Graphics &, const juce::String &says, float level, bool over) override;
+    Panel &panel;
+};
 class Help : public swtd::HelpButton
 {
 public:
@@ -87,6 +95,7 @@ public:
     void tick(float dt);
     HeisseLuftProcessor &proc;
     juce::OwnedArray<Control> controls; juce::OwnedArray<Switch> switches; Works works; Lights lights;
+    Breath blows;
     swtd::KofiButton kofi; Help help { "heisse-luft" };
     struct Look { juce::Image back, lit; double px = 0; };      /* the front, made for one size */
     const Look &look() const { return zoomed && closer.px > 0 ? closer : plain; }

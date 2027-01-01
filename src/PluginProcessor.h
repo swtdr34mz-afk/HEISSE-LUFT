@@ -6,6 +6,7 @@
 #include "room.h"
 #include "tape.h"
 #include "SwtdMidiLearn.h"
+#include "SwtdBreath.h"
 #include "SwtdTuning.h"
 
 namespace hlp {
@@ -70,6 +71,7 @@ public:
     void setUserName(const juce::String &n) { const juce::ScopedLock l(nameLock); user = n; }
     double uiScale = 0.0;
     std::atomic<int> program { 0 };
+    swtd::Breath blower;      /* what blows: velocity and everything on top, or one chosen controller */
     juce::AudioProcessorValueTreeState apvts;
 private:
     swtd::Tuning tuning;                                                /* M1CR0 or another MTS-ESP master sets the scale */
@@ -80,7 +82,7 @@ private:
     /* SAG: what the fingers do reaches him a little later, always in order */
     struct Late { int in, note; float vel; int ch; bool apart; } late[32] {}; int nlate = 0; float lastWait = 0; hl::Rng dice; int sinceUp = 0;      /* samples since the last key came up: whether a note is bound is decided by the keys, not by what SAG makes of them */
     void later(int note, float vel, int ch, bool tied = false); void now(const Late &);
-    float faded = 1, cc11 = 1, wheel = 0, vol = 1; int untilControls = 0; bool ready = false;
+    float faded = 1, cc11 = 1, cc2 = -1, wheel = 0, vol = 1; int untilControls = 0; bool ready = false;
     juce::RangedAudioParameter *params[hlp::NPARAM] {}; std::atomic<float> *raw[hlp::NPARAM] {}; std::atomic<float> breathShown { 0 }; std::atomic<int> noteShown { -1 };
     juce::CriticalSection nameLock; juce::String user; std::vector<float> L, R;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HeisseLuftProcessor)

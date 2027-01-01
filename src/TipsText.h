@@ -18,4 +18,5 @@ static const swtd::TipText kTips[] = {
     { "THE DISPLAY", u8"The sound that is loaded. Click: all sounds, your own ones, MPE on or off." },
     { "SAVE", u8"Keeps the sound under a name of yours. Updates leave it alone." },
     { "THE WORKS", u8"The keys follow your notes, close to a real tenor's fingering. Keys that are down glow with the breath." },
+    { "BREATH", u8"What blows the saxophone. AUTO: how hard you play, with aftertouch and CC 11 on top, and CC 2 as the whole breath. Or choose one: aftertouch, mod wheel, CC 2, CC 11, or Learn any other. Then it alone shapes tone and loudness, and a CC at zero is silence. PUMPE still sets how far he goes." },
 };

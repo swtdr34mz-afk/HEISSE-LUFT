@@ -43,7 +43,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "SAVE", "In the display: type a name, press Enter." },
     { 'R', "Show it", "Post your best sound in the preset channel on Discord." },
     { 'H', "Extras", "" },
-    { 'R', "Blow", "Aftertouch blows harder. A breath controller (CC 2) takes over the whole breath. CC 11 fades, the mod wheel adds vibrato." },
+    { 'R', "Blow", "BREATH under the saxophone: click it and choose what blows, aftertouch, mod wheel, breath controller (CC 2), CC 11, or Learn any other. Then it alone decides, from silence to full. AUTO: aftertouch blows harder, CC 2 takes over the whole breath, CC 11 fades. The mod wheel adds vibrato." },
     { 'R', "MPE", "On by default: pressure and bend belong to the finger. Switch it in the display's menu." },
     { 'R', "MTS-ESP", "Plays in the scale of M1CR0 or any other MTS-ESP master in your project. Nothing to switch on, held notes follow." },
     { 'R', "MIDI Learn", "Right-click any knob, pick MIDI Learn, move a knob on your controller." },

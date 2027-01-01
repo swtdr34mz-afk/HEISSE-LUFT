@@ -146,13 +146,24 @@ void Works::paint(juce::Graphics &g)
     g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); g.drawImageTransformed(screen, juce::AffineTransform::scale((float)getWidth() / (float)out.getWidth()));
 }
 
-Panel::Panel(HeisseLuftProcessor &p) : proc(p), works(*this), lights(*this)
+Breath::Breath(Panel &p) : swtd::BreathKey(p.proc.blower, "WHAT BLOWS THE SAXOPHONE"), panel(p) {}
+void Breath::draw(juce::Graphics &g, const juce::String &says, float level, bool over)
+{
+    const auto r = getLocalBounds().toFloat().reduced(1); g.setGradientFill(juce::ColourGradient(Colour(0xff120e09).brighter(over ? 0.10f : 0.0f), r.getCentreX(), r.getCentreY(), Colour(0xff060504), r.getX(), r.getY(), true)); g.fillRoundedRectangle(r, 5);
+    const auto in = r.reduced(15, 0).withTrimmedBottom(level < 0 ? 0.0f : 3.0f); auto lit = [&](juce::Rectangle<float> r, juce::Justification j) { for (int i = 0; i < 8; i++) { const float q = (float)i * juce::MathConstants<float>::pi / 4; g.setColour(AMBER.withAlpha(0.055f)); g.drawText(says, r.translated(2.2f * std::cos(q), 2.2f * std::sin(q)), j, false); } g.setColour(over ? INK.brighter(0.2f) : INK); g.drawText(says, r, j, false); };
+    g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(16).withExtraKerningFactor(0.06f)); g.setColour(AMBER.withAlpha(0.8f)); g.drawText("BREATH", in, juce::Justification::centredLeft, false);
+    g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(21).withExtraKerningFactor(0.06f)); lit(in, juce::Justification::centredRight);
+    { juce::Graphics::ScopedSaveState s(g); juce::Path c; c.addRoundedRectangle(r, 5); g.reduceClipRegion(c); g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.09f), r.getX() + 40, r.getY(), juce::Colours::transparentWhite, r.getX() + 62, r.getBottom() + 6, false)); g.fillRect(r); }
+    g.setColour(AMBER.withAlpha(over ? 1.0f : 0.72f)); g.drawRoundedRectangle(r, 5, 1.2f); if (level >= 0) thread(g, { in.getX(), r.getBottom() - 6.5f, in.getWidth(), 2 }, level, AMBER.withAlpha(0.18f), AMBER, INK);
+}
+Panel::Panel(HeisseLuftProcessor &p) : proc(p), works(*this), lights(*this), blows(*this)
 {
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("BarlowSemiBold_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
     works.setBounds(WINDOW); addAndMakeVisible(works); lights.setBounds(LIT); addAndMakeVisible(lights);
     for (auto &k : KNOBS) addAndMakeVisible(controls.add(new Control(*this, k.param, { k.x, YK }, RK))); addAndMakeVisible(controls.add(new Control(*this, PUMPE, { PX, PY }, RP)));
     help.withManual(kManual, "HEISSE LUFT"); help.setBounds(293, 653, 26, 26); addAndMakeVisible(help); kofi.setBounds(329, 653, 26, 26); addAndMakeVisible(kofi);
+    blows.setBounds(W / 2 - 138, 570, 276, 36); addAndMakeVisible(blows);
     addAndMakeVisible(switches.add(new Switch(*this, SAG, { 434, 650, 178, 32 }))); addAndMakeVisible(switches.add(new Switch(*this, TAPE, { 888, 650, 178, 32 })));
     tag = pics::load("swtdr34mztag_png");
     entry.setBounds(NAME.reduced(2, 2)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(20)); entry.setJustification(juce::Justification::centred); entry.setIndents(4, 0); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
@@ -264,6 +275,7 @@ void Help::paint(juce::Graphics &g)
 void Panel::tick(float dt)
 {
     works.step(dt); lights.tick(dt);
+    blows.tick();
     for (auto *c : controls) { auto *p = proc.param(c->param); if (std::abs(p->getValue() - c->drawn) > 1e-5f) { c->repaint(); if (c->param == shown) repaint(DISPLAY); } else if (proc.midiLearn.isLearning(p->getParameterIndex())) c->repaint(); }
     for (auto *s : switches) s->tick();
     if (note.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > noteEnd) { note = {}; repaint(DISPLAY); }
@@ -284,6 +296,7 @@ HeisseLuftEditor::HeisseLuftEditor(HeisseLuftProcessor &p) : AudioProcessorEdito
         swtd::Found f; if (auto *k = dynamic_cast<hl_ui::Control *>(&c)) { f.param = proc.param(k->param); f.label = DEF[k->param].name; }
         else if (auto *s = dynamic_cast<hl_ui::Switch *>(&c)) f.label = DEF[s->param].name;
         else if (&c == &panel.works) f.label = "THE WORKS";
+        else if (&c == &panel.blows) f.label = "BREATH";
         else if (&c == &panel) f.label = panel.at(at);
         return f; });
     values = std::make_unique<swtd::ValueEntry>(this, *tips);

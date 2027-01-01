@@ -50,14 +50,14 @@ bool HeisseLuftProcessor::isBusesLayoutSupported(const BusesLayout &l) const { a
 void HeisseLuftProcessor::prepareToPlay(double sr, int block)
 {
     player = hl::Player(); player.prepare((float)sr, bank->notes); stage.prepare((float)sr); guard.prepare((float)sr, .74f);
-    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = faded = 1; wheel = 0; untilControls = 0; nlate = 0; lastWait = 0; sinceUp = 1 << 29; still = 1 << 30; tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune(); vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
+    nheld = 0; pedal = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); cc11 = faded = 1; cc2 = -1; wheel = 0; untilControls = 0; nlate = 0; lastWait = 0; sinceUp = 1 << 29; still = 1 << 30; tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune(); vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
     auto &s = player.s; s = { value(BOTTOM), value(MOUTH), value(AIR), value(GROWL), value(PUMPE), value(SCOOP), value(VIB) }; stage.room = value(ROOM); stage.clear();
     L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples((int)guard.d[0].size() + hl::Tape::LAG); ready = bank->good;
 }
 void HeisseLuftProcessor::controls()
 {
-    auto g = [](float &a, float b) { a += (b - a) * .08f; }; auto &s = player.s;
-    g(s.bottom, value(BOTTOM)); g(s.mouth, value(MOUTH)); g(s.air, value(AIR)); g(s.growl, value(GROWL)); g(s.pump, value(PUMPE)); s.scoop = value(SCOOP); g(s.vib, juce::jmin(1.3f, value(VIB) + wheel * .8f)); stage.room = value(ROOM); player.mpe = value(MPE) > .5f; g(player.expr, cc11); player.sag = value(SAG) / 3.f; tape.set(tapeOf(value(TAPE)));
+    auto g = [](float &a, float b) { a += (b - a) * .08f; }; auto &s = player.s; blower.step();
+    g(s.bottom, value(BOTTOM)); g(s.mouth, value(MOUTH)); g(s.air, value(AIR)); g(s.growl, value(GROWL)); g(s.pump, value(PUMPE)); s.scoop = value(SCOOP); g(s.vib, juce::jmin(1.3f, value(VIB) + (blower.wheel() ? 0.f : wheel) * .8f)); stage.room = value(ROOM); player.mpe = value(MPE) > .5f; g(player.expr, blower.chosen() ? 1.f : cc11); player.blown = blower.blown(); player.touchOnly = blower.touch(); player.breath = blower.chosen() ? -1.f : cc2; player.sag = value(SAG) / 3.f; tape.set(tapeOf(value(TAPE)));
 }
 void HeisseLuftProcessor::now(const Late &e) { if (e.note < 0) player.noteOff(); else player.noteOn(e.note, e.vel, e.ch, e.apart); }
 /* tied: another key is still down */
@@ -96,18 +96,18 @@ void HeisseLuftProcessor::handle(const juce::MidiMessage &m)
     else if (m.isAftertouch()) player.push = (float)m.getAfterTouchValue() / 127.f;
     else if (m.isAllNotesOff() || m.isAllSoundOff()) silence();
     else if (m.isController()) { const float x = (float)m.getControllerValue() / 127.f; switch (m.getControllerNumber()) {
-        case 1: wheel = x; break; case 2: player.breath = x; break; case 11: cc11 = x; break; case 121: wheel = 0; cc11 = 1; player.breath = -1; player.push = 0; player.bendAll = 0; pedal = false; letGo(); break;
+        case 1: wheel = x; break; case 2: cc2 = x; if (!blower.chosen()) player.breath = x; break; case 11: cc11 = x; break; case 121: wheel = 0; cc11 = 1; cc2 = player.breath = -1; player.push = 0; player.bendAll = 0; pedal = false; letGo(); break;
         case 64: pedal = x >= .5f; if (!pedal) letGo(); break; default: break; } }
 }
 void HeisseLuftProcessor::render(float *l, float *r, int n)
 {
-    float m[32];
+    float m[32]; const float loud = blower.chosen() ? blower.down(player.touched(), 5) : juce::jmin(1.0f, cc11 * 4);
     while (n > 0) {
         if (untilControls <= 0) { controls(); untilControls = 32; }
         while (nlate > 0 && late[0].in <= 0) { const Late e = late[0]; std::copy(late + 1, late + nlate, late); nlate--; now(e); }
         const int k = nlate > 0 ? juce::jmin(n, untilControls, late[0].in) : juce::jmin(n, untilControls); for (int i = 0; i < nlate; i++) late[i].in -= k; sinceUp = juce::jmin(sinceUp + k, 1 << 29); const bool live = player.sounding(); player.render(m, k); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
         for (int i = 0; i < k; i++) {
-            vol += (to - vol) * .002f; float x, y; faded += (juce::jmin(1.0f, cc11 * 4) - faded) * .001f; stage.run(m[i] * faded, live, x, y); still = stage.busy() ? 0 : juce::jmin(still + 1, 1 << 30);
+            vol += (to - vol) * .002f; float x, y; faded += (loud - faded) * .001f; stage.run(m[i] * faded, live, x, y); still = stage.busy() ? 0 : juce::jmin(still + 1, 1 << 30);
             if (still < 4096) { x *= LEVEL; y *= LEVEL; tape.run(x, y); } else x = y = 0; x *= vol; y *= vol;      /* nothing sounds: nothing is computed */
             guard.run(x, y);
             auto safe = [](float v) { return v > .9f ? .9f + .07f * std::tanh((v - .9f) / .07f) : v < -.9f ? -.9f + .07f * std::tanh((v + .9f) / .07f) : v; };
@@ -121,7 +121,7 @@ void HeisseLuftProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::Midi
         if (buf.getNumChannels() >= 2) { buf.copyFrom(0, from, L.data(), c); buf.copyFrom(1, from, R.data(), c); } else if (buf.getNumChannels() == 1) for (int i = 0; i < c; i++) buf.setSample(0, from + i, .5f * (L[(size_t)i] + R[(size_t)i]));
         from += c; } };
     int pos = 0;
-    for (const auto meta : midi) { const int at = juce::jlimit(0, n, meta.samplePosition); if (at > pos) { out(pos, at); pos = at; } if (meta.numBytes > 3) continue; const auto m = meta.getMessage(); if (!midiLearn.handle(m, *this, value(MPE) > .5f && m.getChannel() > 1)) handle(m); }
+    for (const auto meta : midi) { const int at = juce::jlimit(0, n, meta.samplePosition); if (at > pos) { out(pos, at); pos = at; } if (meta.numBytes > 3) continue; const auto m = meta.getMessage(); const bool blew = blower.take(m); if (!midiLearn.handle(m, *this, value(MPE) > .5f && m.getChannel() > 1) && !blew) handle(m); }
     if (pos < n) out(pos, n);
     for (int ch = 2; ch < buf.getNumChannels(); ch++) buf.clear(ch, 0, n);
     breathShown = player.blowing(); noteShown = player.fingers();
@@ -134,12 +134,12 @@ void HeisseLuftProcessor::setCurrentProgram(int i)
 }
 void HeisseLuftProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
-    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); midiLearn.save(st, *this);
+    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); blower.save(st); midiLearn.save(st, *this);
     if (auto x = st.createXml()) copyXmlToBinary(*x, dest);
 }
 void HeisseLuftProcessor::setStateInformation(const void *data, int size)
 {
-    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); midiLearn.load(t, *this); apvts.replaceState(t); }
+    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); blower.load(t); midiLearn.load(t, *this); apvts.replaceState(t); }
 }
 juce::AudioProcessorEditor *HeisseLuftProcessor::createEditor() { return new HeisseLuftEditor(*this); }
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new HeisseLuftProcessor(); }

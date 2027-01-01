@@ -3,6 +3,7 @@
 #include "../src/PluginEditor.h"
 #include "../src/UserPresets.h"
 #include "../src/TipsText.h"
+#include "tools/breath_test.h"      /* (common/tools) */
 #include <iostream>
 using namespace hlp;
 int main(int argc, char **argv)
@@ -53,6 +54,8 @@ int main(int argc, char **argv)
     set(PUMPE, .5f); set(GROWL, 1); p.setCurrentProgram(0); set(PUMPE, 1); set(GROWL, 1); set(BOTTOM, 1); set(ROOM, 1); { float k = 0; for (int n : { 44, 56, 65 }) k = juce::jmax(k, run(2, one({ on(n, 1.f) }))); ok(k < .95f, "everything turned up: peak " + juce::String(k, 2)); for (int n : { 44, 56, 65 }) run(.2, one({ off(n) })); } run(12, {}); ok(run(.1, {}) == 0, "and exactly nothing afterwards");
     { p.setCurrentProgram(2); juce::MemoryBlock b; p.getStateInformation(b); p.setCurrentProgram(0); p.setStateInformation(b.getData(), (int)b.getSize()); ok(p.program == 2 && std::abs(p.value(GROWL) - .78f) < .01f, "the state comes back"); p.setCurrentProgram(0); }
     { bool c[19]; hl_ui::Works::fingers(48, c); int n = 0; for (int i = 0; i < 8; i++) n += c[i]; ok(n == 8, "a low D: all eight are down"); hl_ui::Works::fingers(59, c); n = 0; for (bool q : c) n += q; ok(n == 0, "C sharp: none"); }
+    swtd::breathTest(p, ok, 55, [&] { p.setCurrentProgram(0); set(hlp::VIB, 0); set(hlp::ROOM, 0); set(hlp::SCOOP, 0); set(hlp::SAG, 0); });
+    p.setCurrentProgram(0);
     if (argc < 2) { std::cout << (bad ? "FAILED " : "all fine ") << bad << "\n"; return bad ? 1 : 0; }
     /* ---- the picture */
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[1]); dir.createDirectory(); auto write = [&](const juce::Image &im, const juce::String &n) { juce::File f(dir.getChildFile(n + ".png")); f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream(im, o); };
@@ -79,5 +82,6 @@ int main(int argc, char **argv)
             const juce::Image::BitmapData x(a, juce::Image::BitmapData::readOnly), y(b, juce::Image::BitmapData::readOnly); std::vector<double> row((size_t)H), col((size_t)W); for (int v = 3; v < H - 3; v++) for (int u = 3; u < W - 3; u++) { const double d = x.getPixelColour(u, v).getGreen() - y.getPixelColour(u, v).getGreen(); row[(size_t)v] += d / W; col[(size_t)u] += d / H; }
             for (auto *l : { &row, &col }) for (size_t n = 0; n < l->size(); n++) if (std::abs((*l)[n]) > worst) { worst = std::abs((*l)[n]); where = juce::String(w) + " x " + juce::String(dpi) + (l == &row ? " row " : " column ") + juce::String((int)n); } }
         ok(worst < 0.5, "no grid over the saxophone (" + juce::String(worst, 2) + " of 255) " + where); }
+    e->setSize(1500, 1024); ed.sharp(); swtd::breathWindow(*e, pa, pa.blows, p, ok, [&] { pa.tick(.033f); }, dir);
     e.reset(); std::cout << (bad ? "FAILED " : "all fine ") << bad << "\n"; return bad ? 1 : 0;
 }

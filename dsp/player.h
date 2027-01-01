@@ -31,6 +31,9 @@ class Player
 {
 public:
     Knobs s; float bendAll = 0, bend[17]{}, press[17]{}, push = 0, expr = 1, breath = -1, sag = 0; bool mpe = true;      /* breath: from a breath controller, -1: none */
+    float blown = -1; bool touchOnly = false;      /* BREATH (common/SwtdBreath.h): one chosen controller alone says how hard, 0..1 (-1: none has), or pressure on the key alone */
+    float touched() const { return clampf(std::max(push, mpe && channel > 1 ? press[channel] : 0.f), 0, 1); }
+    float how() const { return blown >= 0 ? blown : touchOnly ? .22f + .78f * touched() : v0; }
     const float *tuned = nullptr; float tn(int key) const { return tuned ? tuned[key & 127] : 0.f; }   /* the scale of the session (MTS-ESP): semitones for each key */ int like(int key) const { return (int)std::lround((float)key + tn(key)); }
     void prepare(float rate, const Data *notes) {
         sr = rate; data = notes; r.s = 0x51f15eedu; for (auto &x : reader) x = Reader(); on = gate = false; quiet = 1 << 30; tick = 0;
@@ -70,7 +73,7 @@ private:
     void click(float a) { clickEnv = .022f * a * (.6f + .6f * r.uni()); }
     Reader &fresh() { for (auto &x : reader) if (!x.on) return x; Reader *q = &reader[0]; for (auto &x : reader) if (x.g < q->g) q = &x; return *q; }
     void start(Reader &x, int n, double at) { x = Reader(); x.on = true; x.n = n; x.pos = at; }
-    int pick(int k) { const int lay = v0 + .9f * (s.pump - .5f) > .60f; float best = 1e9f; int n = 0; for (int i = 0; i < NNOTES; i++) { const float d = std::fabs((float)(NOTES[i].key - k)) * 3 + (NOTES[i].lay == lay ? 0.f : 2.4f) + (i == last[0] || i == last[1] ? 2.5f : 0.f) + .05f * r.uni(); if (d < best) { best = d; n = i; } } last[1] = last[0]; last[0] = n; return n; }
+    int pick(int k) { const int lay = how() + .9f * (s.pump - .5f) > .60f; float best = 1e9f; int n = 0; for (int i = 0; i < NNOTES; i++) { const float d = std::fabs((float)(NOTES[i].key - k)) * 3 + (NOTES[i].lay == lay ? 0.f : 2.4f) + (i == last[0] || i == last[1] ? 2.5f : 0.f) + .05f * r.uni(); if (d < best) { best = d; n = i; } } last[1] = last[0]; last[0] = n; return n; }
     static double wrap(const Note &a, double p) { while (p >= a.le) p -= a.le - a.ls; return p; }
     float mixAt(int n, double p, float br) const { const auto &a = NOTES[n]; p = wrap(a, p); const int i = (int)p; const float f = (float)(p - i); const int16_t *q = data[n].d + 3 * i; auto c = [&](int k) { return q[k] + f * (q[k + 3] - q[k]); }; return c(0) * (1 - br) + c(1) * br + c(2); }
     /* where to enter recording n so that its wave runs on with what sounds now: best of a few places and all phases (of the octave below) */
@@ -82,7 +85,7 @@ private:
         const float per = 48000 / mtof((float)a.key) * (a.key < 64 ? 2.f : 1.f); const int steps = a.key < 64 ? 48 : 28; float best = -9; double at = base;
         for (int st = 0; st < 6; st++) for (int c = 0; c < steps; c++) { const double p0 = base + st * 6300 + per * c / steps; if (p0 + adv[M - 1] >= a.le) continue; float z = 0, e = 1; for (int i = 0; i < M; i += 1) { const float y = mixAt(n, p0 + adv[i], br); z += y * was[i]; e += y * y; } z /= std::sqrt(e); if (z > best) { best = z; at = p0; } }
         return at; }
-    float target() const { float b = .03f + .84f * (breath >= 0 ? breath * 1.08f : v0) + .9f * (s.pump - .5f); const float q = std::max(push, mpe && channel > 1 ? press[channel] : 0.f); b = clampf(b, .02f, 1.05f); return (b + std::max(0.f, 1.06f - b) * q * .92f) * (.35f + .65f * expr); }
+    float target() const { if (blown >= 0 || touchOnly) return clampf(.03f + .9f * how() + .9f * (s.pump - .5f), .02f, 1.05f); float b = .03f + .84f * (breath >= 0 ? breath * 1.08f : v0) + .9f * (s.pump - .5f); const float q = std::max(push, mpe && channel > 1 ? press[channel] : 0.f); b = clampf(b, .02f, 1.05f); return (b + std::max(0.f, 1.06f - b) * q * .92f) * (.35f + .65f * expr); }
     void control() {
         const float dt = CB / sr; if (!sounding()) { quiet++; return; } quiet = 0; t += dt; phraseT += dt; if (!gate) tOff += dt; float x[10]; for (int i = 0; i < 10; i++) x[i] = w[i].step(dt, r);
         /* the jaw: comes late, grows, mostly below the note */

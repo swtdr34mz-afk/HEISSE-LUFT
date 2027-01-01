@@ -1,0 +1,13 @@
+{
+  "swtdCard": 1,
+  "plugin": "HEISSE LUFT",
+  "shelf": "INSTR",
+  "kind": "wind",
+  "tile": { "code": "HSSL", "name": "HEISSE LUFT", "body": "#1b1c1e", "accent": "#ffb25c" },
+  "pitch": "mpe",
+  "tip": {
+    "roles": ["lead"],
+    "genres": ["weird"],
+    "text": "HEISSE LUFT is one tenor saxophone with one mouth. Bind the notes and leave him room to breathe."
+  }
+}
