@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Windows: the window needs less processor while knobs move <!-- no-announce -->
 
 ## 1.3
 - BREATH: choose what blows the saxophone. Aftertouch, mod wheel, breath controller (CC 2), expression (CC 11), or Learn any other CC <!-- no-announce -->
