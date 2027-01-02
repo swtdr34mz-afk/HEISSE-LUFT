@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (HEISSE LUFT) */
 /* The rendered pictures of the instrument, brought to the window's exact pixel size (area average, so nothing flickers or saws). */
 #pragma once
+#include "../common/SwtdPicture.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <thread>
 #include "BinaryData.h"
@@ -43,7 +44,13 @@ inline Rgb unpack(const juce::Image &im)
     return r;
 }
 /* ready to be drawn: on Windows a software picture would go to the graphics card again with every frame */
-inline juce::Image finished(const juce::Image &im) { return juce::NativeImageType().convert(im); }
+/* (the window is drawn in software on Windows: what it shows lies in main memory there, see swtd::SoftWindow) */
+#if JUCE_WINDOWS
+using Kept = juce::SoftwareImageType;
+#else
+using Kept = juce::NativeImageType;
+#endif
+inline juce::Image finished(const juce::Image &im) { return Kept().convert(im); }
 inline Rgb sized(const juce::String &name, int w, int h) { const Rgb a = unpack(load(name)); Rgb r; r.w = w; r.h = h; r.p.resize((size_t)(w * h * 3)); scale(a.p.data(), a.w, a.h, a.w * 3, r.p.data(), w, h, 3); return r; }
 inline juce::Image image(const Rgb &a)
 {
